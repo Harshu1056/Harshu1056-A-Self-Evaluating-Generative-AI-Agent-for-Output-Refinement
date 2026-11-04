@@ -7,9 +7,10 @@ from utils.scorer import CritiqueResult
 
 
 class RefinerAgent:
-    def __init__(self) -> None:
+    def __init__(self, model: str | None = None) -> None:
         self.client = OllamaClient()
         self.logger = Logger()
+        self.model = model or REFINER_MODEL
 
     def refine(
         self,
@@ -34,7 +35,7 @@ class RefinerAgent:
                 "Produce a refined response that addresses every issue above."
             )
             content = self.client.chat(
-                model=REFINER_MODEL,
+                model=self.model,
                 temperature=REFINER_TEMPERATURE,
                 role="refiner",
                 should_cancel=should_cancel,

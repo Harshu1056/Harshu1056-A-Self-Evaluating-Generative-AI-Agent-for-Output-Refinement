@@ -14,9 +14,10 @@ from utils.scorer import (
 
 
 class CriticAgent:
-    def __init__(self) -> None:
+    def __init__(self, model: str | None = None) -> None:
         self.client = OllamaClient()
         self.logger = Logger()
+        self.model = model or CRITIC_MODEL
 
     @staticmethod
     def _needs_feedback_recovery(critique: CritiqueResult) -> bool:
@@ -53,7 +54,7 @@ class CriticAgent:
             },
         }
         raw_text = self.client.chat(
-            model=CRITIC_MODEL,
+            model=self.model,
             temperature=CRITIC_TEMPERATURE,
             role="critic_feedback_recovery",
             should_cancel=should_cancel,
@@ -121,7 +122,7 @@ class CriticAgent:
         raw_text = ""
         try:
             raw_text = self.client.chat(
-                model=CRITIC_MODEL,
+                model=self.model,
                 temperature=CRITIC_TEMPERATURE,
                 role="critic",
                 should_cancel=should_cancel,

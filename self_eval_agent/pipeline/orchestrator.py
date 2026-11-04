@@ -33,10 +33,15 @@ class PipelineResult:
 
 
 class PipelineOrchestrator:
-    def __init__(self) -> None:
-        self.generator = GeneratorAgent()
-        self.critic = CriticAgent()
-        self.refiner = RefinerAgent()
+    def __init__(
+        self,
+        generator_model: str | None = None,
+        critic_model: str | None = None,
+        refiner_model: str | None = None,
+    ) -> None:
+        self.generator = GeneratorAgent(generator_model)
+        self.critic = CriticAgent(critic_model)
+        self.refiner = RefinerAgent(refiner_model)
         self.logger = Logger()
 
     def run(

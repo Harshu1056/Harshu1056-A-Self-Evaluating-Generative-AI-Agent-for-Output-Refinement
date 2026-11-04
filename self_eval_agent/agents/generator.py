@@ -6,15 +6,16 @@ from utils.ollama_client import OllamaClient, RunCancelled
 
 
 class GeneratorAgent:
-    def __init__(self) -> None:
+    def __init__(self, model: str | None = None) -> None:
         self.client = OllamaClient()
         self.logger = Logger()
+        self.model = model or GENERATOR_MODEL
 
     def generate(self, user_query: str, should_cancel: Callable[[], bool] | None = None) -> str:
         self.logger.log_step("GeneratorAgent.generate")
         try:
             content = self.client.chat(
-                model=GENERATOR_MODEL,
+                model=self.model,
                 temperature=GENERATOR_TEMPERATURE,
                 role="generator",
                 should_cancel=should_cancel,

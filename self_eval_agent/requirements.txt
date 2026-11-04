@@ -1,0 +1,13 @@
+python-dotenv
+pydantic
+colorama
+fastapi
+uvicorn
+requests
+pypdf
+python-multipart
+python-docx
+openpyxl
+xlrd
+python-pptx
+pytest

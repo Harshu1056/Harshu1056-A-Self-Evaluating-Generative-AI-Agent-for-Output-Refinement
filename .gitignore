@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+*.log
+self_eval_agent/logs/
+self_eval_agent/results/

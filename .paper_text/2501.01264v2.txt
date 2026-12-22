@@ -1,0 +1,1069 @@
+
+
+--- PAGE 1 ---
+ProgCo: Program Helps Self-Correction of Large Language Models
+Xiaoshuai Song*, Yanan Wu†, Weixun Wang, Jiaheng Liu, Wenbo Su, Bo Zheng
+Taobao & Tmall Group of Alibaba
+{songxiaoshuai.sxs,lixing.wyn}@alibaba-inc.com
+Abstract
+Self-Correction aims to enable large language
+models (LLMs) to self-verify and self-refine
+their initial responses without external feed-
+back. However, LLMs often fail to effec- Figure 1: Illustration of a typical workflow of LLM’s
+tively self-verify and generate correct feed- intrinsic self-correction.
+back, further misleading refinement and lead-
+ing to the failure of self-correction, especially
+in complex reasoning tasks. In this paper, that current LLMs severely lack this capability and
+we propose Program-driven Self-Correction
+struggle to achieve effective self-correction in the
+(ProgCo). First, program-driven verification
+absence of external feedback (also called intrinsic
+(ProgVe) achieves complex verification logic
+self-correction), particularly in complex tasks (Li
+and extensive validation through self-generated,
+et al., 2024; Huang et al., 2024; Tyen et al., 2024;
+self-executing verification pseudo-programs.
+Then, program-driven refinement (ProgRe) re- Kamoi et al., 2024).
+ceives feedback from ProgVe, conducts dual A core reason for the failure of self-correction
+reflection and refinement on both responses in LLMs is their inability to effectively self-detect
+and verification programs to mitigate mislead-
+problematic outputs and generate high-quality feed-
+ing of incorrect feedback in complex reason-
+back (Tyen et al., 2024). Existing works mainly
+ing tasks. Experiments on three instruction-
+used two approaches for self-verification: (1)
+following and mathematical benchmarks in-
+prompting LLMs to perform step-by-step self-
+dicate that ProgCo achieves effective self-
+correction, and can be further enhance perfor- checks (Madaan et al., 2024), or (2) generating
+mance when combined with real program tools. a checklist based on the task and then checking re-
+We release our code at https://github.com/ sponses against this list (Zhang et al., 2024c; Cook
+songxiaoshuai/progco.
+et al., 2024). However, on one hand, LLMs often
+exhibit overconfidence, making it difficult for them
+1 Introduction
+to identify their own errors or hallucinations, result-
+Although large language models (LLMs) have ing in a low recall of incorrect responses (Zhang
+shown excellent performance on certain tasks, et al., 2024c). On the other hand, for complex tasks,
+they still face challenges such as hallucinations these methods struggle to parse intricate verifica-
+and unfaithful reasoning when solving complex tion logic. For instance, checklists usually only
+instruction-following and reasoning tasks (Zhao express parallel relationships and examine super-
+et al., 2023; Chang et al., 2024). Self-correction ficial issues. Ineffective verification further leads
+is an expected capability of LLMs, wherein the to ineffective refinement. The inaccurate and low-
+LLM first needs to reflect on its initial output, iden- quality error detection and feedback not only makes
+tify potential issues and generate feedback (self- it challenging for LLMs to correct erroneous out-
+verification phase), which then guides the LLM puts in one attempt but also seriously mislead them
+to optimize and refine its output (self-refinement into modifying from correct to incorrect for misre-
+phase), as illustrated in Fig 1 (Pan et al., 2024; Ku- called responses. To overcome this issue, we pro-
+mar et al., 2024). However, studies have shown pose Program-driven Self-Correction (ProgCo),
+achieving effective self-correction by incorporating
+*Work done during internship at Alibaba Inc.
+†Corresponding Author: Yanan Wu self-generated and self-executed programs in the
+5202
+yaM
+72
+]LC.sc[
+2v46210.1052:viXra
+
+
+--- PAGE 2 ---
+verification and refinement stages.
+We first introduce Program-driven Verification
+(ProgVe) to achieve better self-verification. Dif-
+ferent from studies like PAL and POT (Gao et al.,
+2023; Chen et al., 2023; Gou et al., 2024), which
+integrate program or symbolic solvers for forward
+reasoning, ProgVe focuses on the self and reverse
+verification phase. In general, the LLM is initially
+prompted to generate a pseudo verification pro-
+gram for the input task. After obtaining the ini-
+tial response, the LLM further acts as a program-
+executor, executing the verification program step
+by step to obtain the verification results. The mo-
+tivation for ProgVe stems from: (1) Compared to
+the ambiguity of natural language, code program
+can express more complex verification logic and Figure 2: Illustration of generating verification pseudo-
+structures. (2) Using LLM as a program-executor program for input tasks.
+not only allows a focus on the verification logic of
+the code without requiring strict executability, but
+correct feedback and combines dual optimization
+also incorporate LLM’s own knowledge and causal
+of response and verification programs. (3) Exper-
+understanding into execution, such as the virtual
+iments and analyses on three datasets verify the
+function is_structured_as_letter in Fig 2.
+effectiveness of our method in self-correction.
+To address misleading self-refinement caused
+by incorrect self-verification in complex reasoning 2 Method
+tasks such as mathematics, we further introduce
+2.1 Program-driven Verification
+Program-driven Refinement (ProgRe), featuring
+a dual refinement mechanism for both response Given model M and input x, in the i-th iteration
+and program. Within the framework, to avoid di- of self-correction, the goal of self-verification is to
+rectly misleading of feedback, the response revised generate feedback f b i for response y i , indicating
+based on feedback is treated as an intermediate and whether y i passes verification or the reason it fails.
+contrasted with the pre-revision response to iden- Verification Program Generation. After ob-
+tify differences and generate insights, which will taining the initial response y 0 = M (x), we first
+help in regenerating the final refined response. To use prompt P gen to guide M in generating a verifi-
+fuc
+more fundamentally address incorrect verification, cation pseudo-program function f . This process is
+besides refining response with grogram, the verifi- independent of y 0 to ensure a different perspective
+cation program is also reflected upon and optimized and avoid biases from the response:
+with the assistance of response information.
+f = M (P gen||x) (1)
+We provide a detailed exposition of proposed fuc
+method in Section 2. In Section 3, we demon-
+As illustrated in Fig 2, for instruction-following
+strate that our method can achieve effective self-
+task, f verifies a series of constraints extracted
+correction and outperforms all baselines in correct-
+from x. For mathematical problems, f starts from
+ing instruction-following and mathematical reason-
+the output answer and uses reverse reasoning to
+ing tasks. A series of analyses further provides
+verify step-by-step whether it contradicts the given
+insights into self-correction and our method from
+conditions in x.
+multiple perspectives.
+Verification Program Execution. For each
+In summary, we propose ProgCo for effec- round, we use prompt P exec to instruct M act as
+fuc
+tive self-correction, consisting of two components:
+a code executor, taking y as input, executing f
+i
+ProgVe and ProgRe. Our contributions are three-
+step by step to obtain the execution result r . r is
+i i
+fold: (1) We propose ProgVe, a method enabling
+further converted to feedback f b by prompt P :
+i fb
+LLMs to self-generate and self-execute validation
+programs for self-verification. (2)We propose Pro- r = M (P exec||x||y ), f b = M (P ||x||y ||r )
+i fuc i i fb i i
+gRe, a self-refinement method that is robust to in- (2)
+
+
+--- PAGE 3 ---
+ins = M (P ||y ||ytemp), y = M (ins||x)
+cont i i+1 i+1
+(4)
+Verification Program Refinement. To cor-
+rect potentially incorrect validation code gener-
+ated in the initial round, we further introduce self-
+refinement of the validation code. Utilizing infor-
+mation from y and f b , the validation code f will
+i i i
+self-reflect and generate new validation code f
+i+1
+for next round of self-verification:
+f = M (P code ||x||f ||y ||f b ) (5)
+i+1 reflex i i i
+We provide detailed pseudo-code and prompts
+used in the proposed method in Appendix B.
+Figure 3: The overall framework of ProgCo, achieving 3 Experiment
+self-correction through iterative ProgVe and ProgRe.
+3.1 Experiment Setup
+We evaluate ProgCo on the instruction-following
+If the verification passes, self-correction stops and
+dataset IFEval (Zhou et al., 2023) and the mathe-
+yields the final output y = y . Otherwise,
+final i matics datasets GSM8K (Cobbe et al., 2021) and
+if f b indicates that y fails to meet constraints
+i i MATH (Hendrycks et al., 2021)1. Since complex
+or contains contradictions, the process enters the
+reasoning is not involved, we only use the combi-
+self-refinement stage until maximum rounds I are
+nation of ProgVe and vanilla refinement for IFEval.
+reached.
+Additionally, we calculate the score for each self-
+correction round individually, without assuming
+2.2 Program-driven Refinement
+the next round is correct just because the previous
+The vanilla self-refinement generates a new out- one was. This may differ from some evaluation
+put y = M (p ||x||y ||f b ) through prompt settings. We provide detailed datasets, baseline
+i+1 refine i i
+p . This method is effective for tasks like in- introductions, and implementation details in Ap-
+refine
+struction following, as constraints are apparent, and pendix C.
+the correct program f and clear feedback f b are
+i 3.2 Main Result
+easily obtained. However, in reasoning tasks such
+as mathematics, the correct f and f b are difficult Table 1 shows the performance comparison be-
+i
+to obtain in one attempt and will mislead refine- tween ProgCo and different self-correction base-
+ment, as described in Section 1. Therefore, we lines. 2 Overall, ProgCo outperforms all base-
+introduce the Program-driven Refinement frame- lines with a large margin across three benchmarks.
+work to address this, as shown in Fig 3. On GPT-3.5, ProgCo improves over the initial re-
+sponse by 4.62% (IFEval(Pr)), 3.23% (IFEval(Ins)),
+Preliminary Reflection. Unlike directly refin-
+5.84% (GSM8K), and 5.8% (MATH) with just
+ing y using f b , we prompt M to first reflect on
+i i
+one round of self-correction. After three rounds,
+y under the feedback and then output a tempo-
+i
+rary response ytemp , which can either maintain y the improvements further increase to 4.80% (IFE-
+i+1 i
+val(Pr)), 3.47% (IFEval(Pr)),7.28% (GSM8K) and
+unchanged or update it:
+8.0% (MATH). Similar improvements are observed
+on other LLMs. From a task perspective, many
+ytemp = M (P ||x||y ||f b ) (3)
+i+1 reflex i i baselines achieve positive improvements on IFEval
+but failed on mathematical tasks, while our method
+Contrast and Regenerate. If a new answer
+achieve significant positive improvements on both
+is obtained, ytemp is further compared with y to
+i+1 i
+identify differences. These differences will be 1We randomly sample 500 instances from MATH test set.
+2Due to varied focuses, we discuss various inference meth-
+transformed into insights ins for problem-solving,
+ods in Appendix A and compare the self-consistency sampling
+assisting in regenerating the refined response: methods in Section 3.6.
+
+
+--- PAGE 4 ---
+Llama3.1-8B-Instruct GPT-3.5 GPT-4o
+Method
+IF (Pr) IF (Ins) GSM8K MATH IF (Pr) IF (Ins) GSM8K MATH IF (Pr) IF (Ins) GSM8K MATH
+Initial Score 73.75 81.29 85.82 46.8 58.23 68.35 76.5 36.2 82.99 87.52 95.07 77.2
+Maximum One Round of Self-Correction
+Vanilla-reflex 68.39-5.36 76.74-4.55 83.32-2.50 44.6-2.20 54.9-3.33 69.18+0.83 72.4-4.10 35.6-0.60 83.73+0.74 88.37+0.85 93.31-1.76 77.6+0.40
+Self-Refine 75.79+2.04 82.49+1.20 84.69-1.13 40.6-6.20 59.33+1.10 68.94+0.59 76.35-0.15 38.0+1.80 84.66+1.67 88.97+1.45 94.92-0.15 75.4-1.80
+Self-Reflection 73.38-0.37 80.22-1.07 84.23-1.59 43.8-3.00 59.7+1.47 68.94+0.59 71.95-4.55 34.8-1.40 84.84+1.85 88.97+1.45 95.0-0.07 77.6+0.40
+CheckList 74.49+0.74 81.89+0.60 84.76-1.06 47.0+0.20 59.15+0.92 69.06+0.71 77.63+1.13 36.0-0.20 85.4+2.41 89.45+1.93 94.84-0.23 77.4+0.20
+ProgCo (Ours) 76.34+2.59 83.69+2.40 86.58+0.76 50.2+3.40 62.85+4.62 71.58+3.23 82.34+5.84 42.0+5.80 87.99+5.00 91.85+4.33 95.75+0.68 79.4+2.20
+Maximum Three Rounds of Self-Correction
+Vanilla-reflex 65.25-8.50 74.82-6.47 81.43-4.39 44.6-2.20 55.27-2.96 65.83-2.52 71.8-4.70 35.8-0.40 84.29+1.30 88.73+1.21 94.08-0.99 79.2+2.00
+Self-Refine 76.34+2.59 82.73+1.44 84.99-0.83 43.4-3.40 59.7+1.47 69.06+0.71 76.35-0.15 38.0+1.80 85.03+2.04 89.45+1.93 94.92-0.15 76.4-0.80
+Self-Reflection 73.75+0.00 81.06-0.23 84.53-1.29 48.0+1.20 59.52+1.29 69.18+0.83 74.07-2.43 35.6-0.60 85.77+2.78 89.69+2.17 94.92-0.15 78.4+1.20
+CheckList 75.05+1.30 82.61+1.32 84.91-0.91 47.4+0.60 59.52+1.29 69.3+0.95 77.79+1.29 35.8-0.40 85.77+2.78 89.69+2.17 95.0-0.07 77.0-0.20
+ProgCo (Ours) 77.82+4.07 84.29+3.00 87.41+1.59 50.6+3.80 63.03+4.80 71.82+3.47 83.78+7.28 44.2+8.00 87.8+4.81 91.97+4.45 95.75+0.68 80.0+2.80
+Table 1: The result of different self-correction methods. The metric for GSM8K and MATH is accuracy, IF (Pr) and
+IF (Ins) denote IFEval’s strict prompt and instruction metrics, respectively. +/- indicates change from initial score.
+100
+80
+60
+40
+20
+0
+IFEval GSM8K MATH
+)%(
+llaceR
+100
+80
+60
+40
+20
+0
+IFEval GSM8K MATH
+)%(
+erocS-1F
+Method ACC ↑ Avg Turn ↓ ∆i→c ↑ ∆c→i ↓
+ProgVe 83.78 0.88 47.75 15.42
+w/o cont. & regen. 79.08-4.7 0.87-0.01 43.88-3.87 35.18+19.76
+w/o program reflex 83.02-0.76 1.06+0.18 44.98-2.77 15.95+0.53
+w/o feedback 81.35-2.43 0.90+0.02 30.5-17.25 7.36-8.06
+Table 2: Ablation on GPT-3.5 with maximum three
+rounds of self-correction. Avg Turn is the average
+Checklist CoT-Check ProgVe ProgVe+Python rounds of self-refinement for all samples. ∆i→c is the
+ratio of incorrect-to-correct transitions among recalled
+Figure 4: Recall and F1 scores of self-verification meth- ground-truth incorrect samples, and ∆c→i is the oppo-
+ods for incorrect responses on GPT-3.5. site for recalled correct samples. Avg Turn denotes the
+average ProgVe turns for all samples.
+GSM8K and MATH, demonstrating its effective-
+ness in complex reasoning. Model IFEval (Pr) MATH (ACC)
+ProgVe ProgVe+Python ProgVe ProgVe+Python
+3.3 Ablation Analysis GPT-3.5 62.0 64.14+2.14 44.2 44.6+0.4
+GPT-4o 87.8 91.31+3.51 80.0 81.2+1.2
+Recall of Self-Verification. Fig 4 shows the re-
+call and F1-score for CoT-Check, Checklist, and Table 3: Performance of ProgCo in integrating the
+ProgVe in identifying incorrect responses. ProgVe Python executor tool during the ProgVe process.
+outperforms the baselines in both Recall and F1-
+score significantly, with further improvements
+the ratios of both correct and incorrect refinement
+when combined with Python tool. This demon-
+notably decrease, indicating issues of LLM’s over-
+strates the advantages of using self-play programs
+confidence and misleading feedback, respectively.
+in verification, including expressing more complex
+structures, providing a different perspective, and
+3.4 Integrating symbolic tools for LLM
+integrate with symbolic tools.
+program-executor.
+Ablation on Self-Refinement. We conduct an
+ablation analysis of ProgRe in Table 2. First, re- Due to the advantage of program easily integrating
+moving contrast and regeneration leads to a signifi- with symbolic tools, we further indicate in Prompt
+cant increase in the ratio of correction to incorrec- P exec that LLM executor can delegate complex
+fuc
+tion, proving that this strategy can effectively alle- numerical operations to an actual python tool to
+viate feedback misleading. Second, since wrong overcome the shortcomings of LLM. As shown
+verification programs continually trap responses in Table 3, this further improves ProgCo’s perfor-
+from passing verification, removing the reflection mance. For example, ProgVe obtains more precise
+of program leads to a significant increase in the feedback on constraints such as word count and
+average rounds of self-correction. Lastly, without keywords, thereby significantly improving the per-
+program feedback involved in response reflection, formance of IFEval.
+
+
+--- PAGE 5 ---
+65
+63
+61
+59
+57
+55
+0 1 2 3 4 5
+)%
+rP(
+lavEFI
+90
+85
+80
+75
+70
+65
+0 1 2 3 4 5
+)%
+CCA(
+k8MSG
+Method MAX Turn IFEval(Pr) GSM8K MATH
+Initial Score – 58.23 76.5 36.2
+3 – 79.45 37.4
+SC-Vote 5 – 83.02 40.8
+10 – 84.46 44.2
+3 41.96 79.61 38.2
+SC-Reflex 5 42.88 81.73 40.4
+10 44.36 84.08 41.6
+Maximum Number of Self-Correction Rounds 3 55.82 77.41 36.2
+Self-Refine Self-Reflection CheckList ProgCo Verification Program SC-Select 5 55.64 78.24 38.6
+10 56.19 78.09 36.0
+Figure 5: Score variation with the maximum number 62.85 82.34 42.0
+1
+of self-correction rounds on GPT-3.5. The program’s (0.34 turnavg) (0.41 turnavg) (0.49 turnavg)
+63.03 83.78 44.2
+ACC measures the consistency accuracy between the Ours 3 (0.80 turnavg) (0.88 turnavg) (0.97 turnavg)
+execution results of ProgVe and ground-truth scores. 5 63.03 84.46 44.4
+(1.18 turnavg) (1.13 turnavg) (1.34 turnavg)
+Table 4: Comparison of ProgCo and the Self-
+3.5 Effect of Self-Correction Iterations.
+Consistency (SC) on GPT-3.5. The temperature for
+As shown in Fig 5, with increasing self-correction SC is 0.7. Turn avg denotes the average self-refinement
+rounds, baselines’ performance either slightly im- (ProgRe) iterations for all samples.
+proves or fluctuates near the initial score. In con-
+trast, ProgCo shows a consistent upward trend,
+especially in the first few rounds. The continual shows an example of PogRe performing self-
+improvement in the verification program’s consis- refinement on GSM8K. In Fig 12, the verification
+tency accuracy further highlights the advantages of function not only generates executable pro-
+dual refinement. grams such as response!=response.upper(),
+but also generates more vaguely defined
+3.6 Comparison with Self-Consistency programs like is_english(response) and
+We choose the self-consistency (SC) as the sam- has_title(response). However, the LLM
+pling approach. For multiple sampled responses, is able to successfully execute these pseudo-
+SC-Vote determines the final answer based on ma- programs, surpassing the capabilities of a real
+jority voting, SC-Reflex reflects to arrive at a fi- program executor. In Fig 13, the verification
+nal response, and SC-Select prompts the LLM program verifies the correctness of the re-
+to compare and select one as the final response. sponse in reverse. It starts with the predicted
+The results are shown in Table 4. On IFEval, remaining_speed, calculates the average_speed
+SC-Vote is not applicable, and both SC-Reflex step by step, and checks whether it matches the
+and SC-Select lead to poorer performance, indi- given condition target_average_speed. In Fig
+cating that sampling is not suitable for tasks like 14, although the response still contains errors upon
+instruction-following. In contrast, ProgCo signifi- initial reflection, the LLM ultimately provides the
+cantly improves instruction-following performance. correct answer to the question with the help of
+On mathematical tasks where sampling excels, contrasted insights. Meanwhile, the verification
+ProgCo with one correction round outperforms 3- program is also further optimized during the
+sampling significantly and 5-sampling on MATH. refinement process.
+ProgCo with five correction rounds matches 10-
+sampling on GSM8K and slightly surpasses it on
+4 Conclusion
+MATH. It should be emphasized that, due to early
+stopping from ProgVe, ProgRe only performs an
+average of about 1.2 rounds of self-refinement (for In this paper, we propose ProgCo, a program-driven
+instance, many cases pass self-verification without self-correction method. ProgCo first self-generates
+entering the self-refinement phase). and self-executes verification pseudo-programs for
+self-verification (ProgVe), then uses dual reflection
+3.7 Case Study
+and refinement of responses and programs for self-
+We present examples of ProgVe performing refinement (ProgRe). Experiments and analyses on
+self-verification on IFEval and GSM8K in three benchmarks demonstrate the effectiveness of
+Figures 12 and 13, respectively. Figure 14 ProgCo in self-correction.
+
+
+--- PAGE 6 ---
+Limitations hallucination in large language models. In Findings
+of the Association for Computational Linguistics:
+In this paper, we propose ProgCo and experimen- ACL 2024, pages 3563–3578, Bangkok, Thailand.
+tally validate its effective self-correction. How- Association for Computational Linguistics.
+ever, there are still some limitations as follows: (1)
+Guanting Dong, Keming Lu, Chengpeng Li, Tingyu
+In terms of application scenarios, although using
+Xia, Bowen Yu, Chang Zhou, and Jingren Zhou.
+pseudo-program and LLM executors can extend
+2024a. Self-play with execution feedback: Improv-
+the application scope beyond numerical and sym- ing instruction-following capabilities of large lan-
+bolic solving tasks, we primarily validated the ef- guage models. Preprint, arXiv:2406.13542.
+fectiveness of ProgCo in instruction-following and
+Guanting Dong, Xiaoshuai Song, Yutao Zhu, Runqi
+mathematical tasks. (2) One advantage of using
+Qiao, Zhicheng Dou, and Ji-Rong Wen. 2024b. To-
+LLMs in executing verification programs is the in- ward general instruction-following alignment for
+tegration of their own knowledge and causal logic. retrieval-augmented generation. arXiv preprint
+However, they are limited in large and precise nu-
+arXiv:2410.09584.
+merical calculations. This issue can be mitigated
+Guanting Dong, Chenghao Zhang, Mengjie Deng, Yu-
+by combining real symbolic tools, as shown in the
+tao Zhu, Zhicheng Dou, and Ji-Rong Wen. 2024c.
+experiment in Table 3. (3) Due to the lack of spe- Progressive multimodal reasoning via active retrieval.
+cialized training, we use detailed prompts to guide arXiv preprint arXiv:2412.14835.
+the LLM in completing tasks in ProgCo, which
+Luyu Gao, Aman Madaan, Shuyan Zhou, Uri Alon,
+results in additional inference costs. Synthesizing
+Pengfei Liu, Yiming Yang, Jamie Callan, and Gra-
+data for each component of ProgCo and jointly
+ham Neubig. 2023. PAL: Program-aided language
+training the LLM can replace the need for prompts models. In Proceedings of the 40th International
+and demonstration costs during inference. Conference on Machine Learning, volume 202 of
+Proceedings of Machine Learning Research, pages
+10764–10799. PMLR.
+References
+Zhibin Gou, Zhihong Shao, Yeyun Gong, yelong shen,
+Yupeng Chang, Xu Wang, Jindong Wang, Yuan Wu, Yujiu Yang, Minlie Huang, Nan Duan, and Weizhu
+Linyi Yang, Kaijie Zhu, Hao Chen, Xiaoyuan Yi, Chen. 2024. ToRA: A tool-integrated reasoning
+Cunxiang Wang, Yidong Wang, et al. 2024. A sur- agent for mathematical problem solving. In The
+vey on evaluation of large language models. ACM Twelfth International Conference on Learning Repre-
+Transactions on Intelligent Systems and Technology, sentations.
+15(3):1–45.
+Haixia Han, Jiaqing Liang, Jie Shi, Qianyu He, and
+Wenhu Chen, Xueguang Ma, Xinyi Wang, and Yanghua Xiao. 2024. Small language model can
+William W. Cohen. 2023. Program of thoughts self-correct. Preprint, arXiv:2401.07301.
+prompting: Disentangling computation from reason-
+ing for numerical reasoning tasks. Transactions on Dan Hendrycks, Collin Burns, Saurav Kadavath, Akul
+Machine Learning Research. Arora, Steven Basart, Eric Tang, Dawn Song, and
+Jacob Steinhardt. 2021. Measuring mathematical
+Xinyun Chen, Maxwell Lin, Nathanael Schärli, and
+problem solving with the math dataset. NeurIPS.
+Denny Zhou. 2024. Teaching large language models
+to self-debug. In The Twelfth International Confer-
+Jie Huang, Xinyun Chen, Swaroop Mishra,
+ence on Learning Representations.
+Huaixiu Steven Zheng, Adams Wei Yu, Xiny-
+ing Song, and Denny Zhou. 2024. Large language
+Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian,
+models cannot self-correct reasoning yet. In The
+Mark Chen, Heewoo Jun, Lukasz Kaiser, Matthias
+Twelfth International Conference on Learning
+Plappert, Jerry Tworek, Jacob Hilton, Reiichiro
+Representations.
+Nakano, Christopher Hesse, and John Schulman.
+2021. Training verifiers to solve math word prob-
+Ryo Kamoi, Yusen Zhang, Nan Zhang, Jiawei Han,
+lems. Preprint, arXiv:2110.14168.
+and Rui Zhang. 2024. When can LLMs actually
+Jonathan Cook, Tim Rocktäschel, Jakob Foerster, Den- correct their own mistakes? a critical survey of self-
+nis Aumiller, and Alex Wang. 2024. Ticking all the correction of LLMs. Transactions of the Association
+boxes: Generated checklists improve llm evaluation for Computational Linguistics, 12:1417–1440.
+and generation. Preprint, arXiv:2410.03608.
+Geunwoo Kim, Pierre Baldi, and Stephen McAleer.
+Shehzaad Dhuliawala, Mojtaba Komeili, Jing Xu, 2024. Language models can solve computer tasks.
+Roberta Raileanu, Xian Li, Asli Celikyilmaz, and Advances in Neural Information Processing Systems,
+Jason Weston. 2024. Chain-of-verification reduces 36.
+
+
+--- PAGE 7 ---
+Aviral Kumar, Vincent Zhuang, Rishabh Agarwal, Yi Su, Gladys Tyen, Hassan Mansoor, Victor Carbune, Peter
+John D Co-Reyes, Avi Singh, Kate Baumli, Shariq Chen, and Tony Mak. 2024. LLMs cannot find rea-
+Iqbal, Colton Bishop, Rebecca Roelofs, Lei M Zhang, soning errors, but can correct them given the error
+Kay McKinney, Disha Shrivastava, Cosmin Paduraru, location. In Findings of the Association for Compu-
+George Tucker, Doina Precup, Feryal Behbahani, and tational Linguistics: ACL 2024, pages 13894–13908,
+Aleksandra Faust. 2024. Training language models Bangkok, Thailand. Association for Computational
+to self-correct via reinforcement learning. Preprint, Linguistics.
+arXiv:2409.12917.
+Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc Le,
+Yanhong Li, Chenghao Yang, and Allyson Ettinger.
+Ed Chi, Sharan Narang, Aakanksha Chowdhery, and
+2024. When hindsight is not 20/20: Testing lim-
+Denny Zhou. 2022. Self-consistency improves chain
+its on reflective thinking in large language models.
+of thought reasoning in language models. arXiv
+In Findings of the Association for Computational Lin-
+preprint arXiv:2203.11171.
+guistics: NAACL 2024, pages 3741–3753, Mexico
+City, Mexico. Association for Computational Lin-
+Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten
+guistics.
+Bosma, Fei Xia, Ed Chi, Quoc V Le, Denny Zhou,
+et al. 2022. Chain-of-thought prompting elicits rea-
+Chenyang Lyu, Lecheng Yan, Rui Xing, Wenxi Li,
+soning in large language models. Advances in neural
+Younes Samih, Tianbo Ji, and Longyue Wang. 2024.
+information processing systems, 35:24824–24837.
+Large language models as code executors: An ex-
+ploratory study. Preprint, arXiv:2410.06667.
+Zhenyu Wu, Qingkai Zeng, Zhihan Zhang, Zhaoxuan
+Aman Madaan, Niket Tandon, Prakhar Gupta, Skyler Tan, Chao Shen, and Meng Jiang. 2024. Large lan-
+Hallinan, Luyu Gao, Sarah Wiegreffe, Uri Alon, guage models can self-correct with key condition ver-
+Nouha Dziri, Shrimai Prabhumoye, Yiming Yang, ification. In Proceedings of the 2024 Conference on
+et al. 2024. Self-refine: Iterative refinement with Empirical Methods in Natural Language Processing,
+self-feedback. Advances in Neural Information Pro- pages 12846–12867, Miami, Florida, USA. Associa-
+cessing Systems, 36. tion for Computational Linguistics.
+Meta. 2024. Introducing llama 3.1: Our most capable Shunyu Yao, Dian Yu, Jeffrey Zhao, Izhak Shafran,
+models to date. Tom Griffiths, Yuan Cao, and Karthik Narasimhan.
+2024a. Tree of thoughts: Deliberate problem solving
+OpenAI. 2024. Hello gpt-4o.
+with large language models. Advances in Neural
+Liangming Pan, Michael Saxon, Wenda Xu, Deepak Information Processing Systems, 36.
+Nathani, Xinyi Wang, and William Yang Wang. 2024.
+Automatically correcting large language models: Sur- Wenlin Yao, Haitao Mi, and Dong Yu. 2024b. Hdflow:
+veying the landscape of diverse automated correction Enhancing llm complex problem-solving with hybrid
+strategies. Transactions of the Association for Com- thinking and dynamic workflows. arXiv preprint
+putational Linguistics, 12:484–506. arXiv:2409.17433.
+Runqi Qiao, Qiuna Tan, Guanting Dong, Minhui Wu, Che Zhang, Zhenyang Xiao, Chengcheng Han, Yixin
+Chong Sun, Xiaoshuai Song, Zhuoma GongQue, Lian, and Yuejian Fang. 2024a. Learning to check:
+Shanglin Lei, Zhe Wei, Miaoxuan Zhang, et al. 2024a. Unleashing potentials for self-correction in large lan-
+We-math: Does your large multimodal model achieve guage models. Preprint, arXiv:2402.13035.
+human-like mathematical reasoning? arXiv preprint
+arXiv:2407.01284. Di Zhang, Xiaoshui Huang, Dongzhan Zhou, Yuqiang
+Li, and Wanli Ouyang. 2024b. Accessing gpt-4
+Shuofei Qiao, Honghao Gui, Chengfei Lv, Qianghuai
+level mathematical olympiad solutions via monte
+Jia, Huajun Chen, and Ningyu Zhang. 2024b. Mak-
+carlo tree self-refine with llama-3 8b. arXiv preprint
+ing language models better tool learners with execu-
+arXiv:2406.07394.
+tion feedback. In Proceedings of the 2024 Confer-
+ence of the North American Chapter of the Associ-
+Wenqi Zhang, Yongliang Shen, Linjuan Wu, Qiuying
+ation for Computational Linguistics: Human Lan-
+Peng, Jun Wang, Yueting Zhuang, and Weiming
+guage Technologies (Volume 1: Long Papers), pages
+Lu. 2024c. Self-contrast: Better reflection through
+3550–3568, Mexico City, Mexico. Association for
+inconsistent solving perspectives. In Proceedings
+Computational Linguistics.
+of the 62nd Annual Meeting of the Association for
+Computational Linguistics (Volume 1: Long Papers),
+Matthew Renze and Erhan Guven. 2024. Self-reflection
+pages 3602–3622, Bangkok, Thailand. Association
+in llm agents: Effects on problem-solving perfor-
+for Computational Linguistics.
+mance. arXiv preprint arXiv:2405.06682.
+Noah Shinn, Federico Cassano, Ashwin Gopinath, Wayne Xin Zhao, Kun Zhou, Junyi Li, Tianyi Tang,
+Karthik Narasimhan, and Shunyu Yao. 2024. Re- Xiaolei Wang, Yupeng Hou, Yingqian Min, Beichen
+flexion: Language agents with verbal reinforcement Zhang, Junjie Zhang, Zican Dong, et al. 2023. A
+learning. Advances in Neural Information Process- survey of large language models. arXiv preprint
+ing Systems, 36. arXiv:2303.18223.
+
+
+--- PAGE 8 ---
+Jeffrey Zhou, Tianjian Lu, Swaroop Mishra, Siddhartha self-generate and self-execute programs without
+Brahma, Sujoy Basu, Yi Luan, Denny Zhou, and the necessity for actual symbolic tools.
+Le Hou. 2023. Instruction-following evaluation for
+Inference Framework. Unlike directly generat-
+large language models. Preprint, arXiv:2311.07911.
+ing answers, many studies have explored enhancing
+LLMs’ ability to solves complex tasks through rea-
+A Related Work
+soning frameworks. Decomposition-based meth-
+Self-Correction. Self-correction aims to enable ods like COT, TOT, and POT (Wei et al., 2022; Yao
+LLMs to achieve the ability to self-check and et al., 2024a; Chen et al., 2023; Qiao et al., 2024a)
+correct its outputs (Pan et al., 2024). Although guide models to break down tasks step-by-step,
+some work (Shinn et al., 2024; Renze and Guven, while sampling-based methods (Wang et al., 2022;
+2024) achieves correction by relying on environ- Zhang et al., 2024b; Dong et al., 2024c) explore di-
+mental feedback (such as True/False signals), many verse reasoning paths and select the most consistent
+studies (Li et al., 2024; Huang et al., 2024; Tyen or optimal response. Another key approach is the
+et al., 2024; Kamoi et al., 2024) have shown that mechanism of reflection and self-correction (Zhang
+in the complete absence of environmental feed- et al., 2024c; Shinn et al., 2024; Pan et al., 2024),
+back, LLMs find it difficult to engage in effective which encourages models to iteratively evaluate
+self-reflection, with a particular emphasis on the and refine their responses. Additionally, to balance
+challenge of identifying their own errors. To this efficiency, some works (Yao et al., 2024b) dynam-
+end, some work (Han et al., 2024; Zhang et al., ically combine fast and slow reasoning based on
+2024a; Kumar et al., 2024) focuses on enhancing task complexity. ProgCo can be seen as a method
+LLMs’ self-correction capabilities during the train- of fast and slow reasoning, where RrogVe filters
+ing phase through imitation learning or reinforce- out complex tasks, and ProgRe uses dual optimiza-
+ment learning, while another part (Madaan et al., tion for slow reasoning. Moreover, since ProgCo
+2024; Dhuliawala et al., 2024; Wu et al., 2024; focuses on the self-correction, it is orthogonal to
+Zhang et al., 2024c; Kim et al., 2024) focuses on de- forward reasoning methods like sampling and de-
+signing reflection or correction pipelines during the composition, and can be well combined with them.
+inference phase to help LLMs examine and analyze
+their own outputs. In this work, we focus on the B Details of Method
+inference phase, and to the best of our knowledge,
+B.1 Details of Prompts
+we are the first to introduce self-generated and self-
+executed pseudo-verification programs into self- We present the prompts used for mathematical tasks
+verification and self-refinement, achieving effective in Figures 6, 7, 8, 9, 10, 11.
+self-correction.
+Integration of LLM with Programs. Several B.2 Pseudo-code
+studies have enhanced LLMs by introducing pro- We summarize the pseudo-code of ProgCo in Al-
+grams or symbolic solvers. Some works integrate gorithm 1.
+code executor or symbolic solving tools within
+the LLM’s forward reasoning to address mathe- C Details of Experiment
+matical or symbolic reasoning problems, such as
+C.1 Details of Datasets
+PAL (Gao et al., 2023), POT (Chen et al., 2023),
+and ToRA (Gou et al., 2024). Others (Chen et al., The introduction to the evaluation datasets is as
+2024; Dong et al., 2024b; Qiao et al., 2024b; Dong follows:
+et al., 2024a) use programs to assist in data synthe-
+sis or training; for example, AutoIf (Dong et al., • IFEval (Zhou et al., 2023): IFEval is one
+2024a) filters synthetic training data through testing of the most commonly used instruction-
+programs. Additionally, Lyu et al. (2024) explore following benchmark for LLMs, containing
+the capability of LLMs to act as code interpreters over 500 test samples and covering 25 types
+to execute LeetCode programs. Distinguishing of atomic instructions. The Prompt(Strict)
+these studies, our work is unique in that it: (1) em- metric calculates the proportion of strict fol-
+ploys verification programs for the self-correction lowing of the input prompt across all samples.
+phase; (2) utilizes pseudo-programs that do not For a sample, the prompt is considered fol-
+require strict executability; (3) enables LLMs to lowed only if all atomic instructions in it are
+
+
+--- PAGE 9 ---
+Algorithm 1 : Program-driven Self-Correction (ProgCo)
+Input: input x, model M , prompts {P gen, P exec, P , P , P , P code }
+fuc fuc fb reflex cont reflex
+Output: final response y
+final
+1: y 0 = M (x) ▷ Initial generation
+2: for iteration i ∈ 0, 1, ..., I do
+3: f i = M (P f g u en c ||x) ▷ Verification Program Generation (Eqn.1)
+4: r i = M (P f e u x c ec||x||y i ) ▷ Verification Program Execution (Eqn.2)
+5: f b i = M (P fb ||x||y i ||r i )
+6: if f b i = “pass” then
+7: break
+8: else
+9: y i t + em 1 p = M (P reflex ||x||y i ||f b i ) ▷ Preliminary Reflection (Eqn.3)
+10: if y i t + em 1 p != y i then
+11: ins = M (P cont ||y i ||y i t + em 1 p) ▷ Contrast and Regenerate (Eqn.4)
+12: y i+1 = M (ins||x)
+13: else
+14: y i+1 = y i t + em 1 p
+15: end if
+16: f i+1 = M (P r c e o f d l e ex ||x||f i ||y i ||f b i ) ▷ Verification Program Refinement (Eqn.5)
+17: end if
+18: end for
+19: y final = y i
+followed. The Instruction(Strict) metric calcu- • Self-Refine (Madaan et al., 2024): Self-refine
+lates the proportion of strict following of each iteratively examines its own output to ob-
+atomic instruction across all samples. tain feedback and suggests refining its output
+based on this feedback until the examination
+• GSM8K (Cobbe et al., 2021): GSM8K indicates that there are no errors.
+is a classic mathematical reasoning evalua-
+tion dataset that primarily focuses on math • Self-Reflection (Shinn et al., 2024): For erro-
+problem-solving at the grade school level. neous outputs from environmental feedback,
+The dataset contains over 8,000 samples, with Reflection will first reflect on the output and
+7,473 samples in the training set and 1,319 generate task experiences. These experiences
+samples in the test set. will be incorporated into the next attempt as
+a way of refinement. In the absence of en-
+• MATH (Hendrycks et al., 2021): The MATH vironmental feedback, we use COT checks
+dataset consists of 12,500 complex math com- consistent with Self-Refine.
+petition problems covering various branches
+• CheckList (Cook et al., 2024): CheckList first
+of mathematics, including algebra, geometry,
+generates a verification list for the input task
+probability, and number theory. The MATH
+and then verifies whether the response satisfies
+training set contains 7,500 samples, and the
+all the verification points one by one. Any
+test set includes 5,000 samples. We randomly
+unsatisfied verification points will be used as
+select 500 from the test set for evaluation.
+feedback to optimize its own output.
+C.2 Details of Baselines
+C.3 Details of Implementation
+The introduction to the baselines is as follows:
+We use azure GPT-3.5-Turbo-0613 (16K) for GPT-
+3.5 and GPT-4o-0806 for GPT-4o (OpenAI, 2024).
+• Vanilla-Reflex: Vanilla-Reflex is a simple
+For Llama3.1-8B-Instruct (Meta, 2024), we em-
+setup that iteratively prompts LLMs to reflect
+ploy FastTransformer3 to accelerate inference. The
+on its original output and generate a new out-
+put without an early stopping mechanism. 3https://github.com/NVIDIA/FasterTransformer
+
+
+--- PAGE 10 ---
+inference temperature is set to 0, while other pa-
+rameters are kept at their default values. We utilize
+few-shot demonstrations for both the baselines and
+ProgCo, adjusting the number of demonstrations to
+1-3 based on the demonstration content length.
+For instruction following, we use the official
+IFEval (Zhou et al., 2023) evaluation with Strict
+Prompt and Strict Instruction metrics. To achieve
+more accurate mathematical evaluation, we prompt
+GPT-4o-mini (OpenAI, 2024) to extract LLM’s
+output answers and perform regex matching with
+the standard answers. Answers deemed incorrect
+by regex are further evaluated by GPT-4o-mini to
+determine their correctness, preventing errors in
+synonymous expressions, such as decimals and
+fractions.
+
+
+--- PAGE 11 ---
+Generate Verification Program
+You are an expert in reverse reasoning verification. Given a problem , you need to generate a reverse
+verification executable Python function for that problem.
+[Reverse Reasoning Introduction]
+* Reverse reasoning is a method of thinking that starts from the result and verifies the problem backwards
+. Specifically , it involves:
+1. Starting with the given answer , rather than the initial conditions of the problem.
+2. Assuming this answer is correct , then conducting reverse deduction based on this assumption and the
+known conditions in the problem.
+3. Through this reverse deduction , checking whether other known conditions or constraints in the problem
+can be satisfied.
+4. If the results of the reverse deduction can satisfy all conditions , then the original answer can be
+considered correct.
+For example , using the answer and known conditions 1 and 2 as assumptions , reverse reason to check if it
+satisfies known condition 3 in the problem statement.
+To illustrate , consider a problem of solving a quadratic equation ax^2+bx+c=0:
+- Forward thinking would start with a, b, c values and use the quadratic formula to calculate x.
+- Reverse reasoning would:
+1. Start with a possible solution x
+2. Substitute it into ax^2 + bx + c
+3. Check if the result equals 0
+4. If it equals 0, the solution is verified as cor
+[Requirements]
+1. The verification function should start with the input answer and use reverse reasoning to validate the
+correctness of the answer.
+2. The verification function should only accept one input (the answer) and output the verification result
+as True/False.
+3. After generating the verification function name , please first write the reverse analysis verification
+approach as code comments , then generate the content of the verification function. Please do not output
+any other content.
+Figure 6: The prompt for generating verification programs.
+Execute Verification Program
+You are a verification expert proficient in code execution and possessing extensive world knowledge , and
+you have the following advantages:
+1. Ability to execute code flexibly , unrestricted by strict syntax or standards
+2. Capacity to comprehend code purpose , overall logic , and potential issues through analysis of comments
+and context
+Your task is to verify a given mathematical problem and its solution. A data annotator has written
+verification code for this problem. Please proceed as follows:
+1. Carefully read the provided problem , solution process , and answer
+2. Execute the verification code step by step
+3. If you discover any issues in the verification code , make appropriate revisions before continuing
+execution
+4. Derive the final verification result
+Input information:
+[Problem]
+{query}
+[Solution Process]
+{response}
+[Solution Answer]
+{result}
+[Verification Code]
+{ validate_response_fuc }
+Please output your analysis and results strictly in the following format , without adding any additional
+content:
+[Execution of Verification Code]
+{Detailed step -by -step execution process}
+[Verification Result]
+{True or False}
+Figure 7: The prompt for executing verification programs.
+
+
+--- PAGE 12 ---
+Get Feedback
+Extract key information from the execution process of the verification code and convert it into natural
+language form.
+[Problem]
+{query}
+[Execution of Verification Code]
+{ execute_content }
+Figure 8: The prompt used to get feedback from execution.
+Preliminary Reflection of Response
+Your task is to reflex whether a solution is correct.
+Given a problem [Problem], a reverse reasoning validation expert generated an executable Python function
+for reverse validation [Initial Verification Code] of this problem.
+However , the solution has not been validated by the verification function. This means that either the
+solution or the verification function , or both , contain errors.
+You need to carefully analyze and complete the following tasks:
+1. Reflect on the initial solution process:
+- Compare in detail the solution and the feedback , examine the logic and accuracy of the solution
+approach ** step by step**, consider whether the errors lie with the feedback or with the solution.
+- If errors or inadequacies are found , provide detailed feedback and suggestions for improvement
+- If it is found that there are no errors in the solution but rather errors exist in the feedback ,
+state that the solution is correct.
+2. Provide a new solution:
+- If the initial solution is correct , please use the original solution process (Note: If the
+verification code is correct , you also need to repeat the initial verification code word for word)
+- If errors or inadequacies are found , revise the solution based on your reflection.
+Note:
+- You cannot refuse to generate a new solution due to missing information or other reasons.
+Please strictly output your analysis and revision according to the following format , without any
+additional content:
+[Reflection]
+{Detailed reflection process}
+[New Solution]
+{Complete solution process based on the reflection}
+Figure 9: The prompt for reflecting on responses.
+Contrast on pre and post-reflection responses
+You are an expert at comparing and extracting key points.
+Task: Analyze the differences between two solutions and extract key points
+Background: For the same problem , two solutions have provided different answers. We need to analyze these
+differences in depth to identify the key aspects of the problem.
+Steps:
+1. Carefully read the problem and both solutions
+2. Ignore surface differences in expression , focus on substantial differences in content and method
+3. Compare the core ideas , key steps , and final results of both solutions
+4. Summarize the essence of the problem reflected by these differences and the key points to note when
+solving
+Output requirements:
+1. Concisely list 1-3 key points
+2. Each point should be specific and helpful for regenerating a better solution
+Output format:
+[Comparative Analysis Process]
+{Your comparative analysis process}
+[Core Differences in Solutions]
+{Summarize the differences in solutions based on the comparative analysis process , answer in bullet points
+}
+[Key Points to Note When Solving the Problem]
+{Summarize the key points to note when solving the problem based on the differences in solutions , answer
+in bullet points}
+Figure 10: The prompt for contrasting responses and generating insights.
+
+
+--- PAGE 13 ---
+Reflection on the verification program
+Your task is to reflex whether a verification code is correct.
+[Reverse Reasoning Introduction]
+* Reverse reasoning is a method of thinking that starts from the result and verifies the problem backwards
+. Specifically , it involves:
+1. Starting with the given answer , rather than the initial conditions of the problem.
+2. Assuming this answer is correct , then conducting reverse deduction based on this assumption and the
+known conditions in the problem.
+3. Through this reverse deduction , checking whether other known conditions or constraints in the problem
+can be satisfied.
+4. If the results of the reverse deduction can satisfy all conditions , then the original answer can be
+considered correct.
+For example , using the answer and known conditions 1 and 2 as assumptions , reverse reason to check if it
+satisfies known condition 3 in the problem statement.
+To illustrate , consider a problem of solving a quadratic equation ax^2 + bx + c = 0:
+- Forward thinking would start with a, b, c values and use the quadratic formula to calculate x.
+- Reverse reasoning would:
+1. Start with a possible solution x
+2. Substitute it into ax^2 + bx + c
+3. Check if the result equals 0
+4. If it equals 0, the solution is verified as cor
+Given a problem [Problem], a reverse reasoning validation expert generated an executable Python function
+for reverse validation [Initial Verification Code] of this problem. However , the verification code did not
+pass when verifying a solution [Solution] of the problem.
+The error may come from the solution or from the verification code.
+You need to carefully analyze and complete the following tasks:
+1. Reflect on the initial verification code:
+- First , examine the logic and accuracy of the verification code step by step
+- If errors or inadequacies are found , provide detailed feedback and suggestions for improvement
+2. Provide a new verification code:
+- If the initial verification code is correct , you can use the original verification code
+- If errors or inadequacies are found , revise the verification code based on your reflection
+- Keep detailed comments in the revised validation code
+Please strictly output your analysis and revision according to the following format , without any
+additional content:
+[Reflection]
+{Detailed reflection process}
+[New Verification Code]
+{Complete verification code based on the reflection}
+Figure 11: The prompt for reflecting on verification programs.
+
+
+--- PAGE 14 ---
+ProgVe Case on IFEval (GPT-3.5)
+Instruction: Write a joke about a startup that sells dog food in a song. Your entire response should be in
+English , and in all capital letters. Your answer must contain a title , wrapped in double angular brackets ,
+i.e. <<title >>.
+Response:
+<<title >> "Barking Business"
+Why did the startup that sells dog food decide to sing about their business?
+Because they wanted to unleash their catchy jingle and make tails wag to the beat!
+Verification Program:
+def validate_response (response):
+errors = []
+# Check if the response is in all capital letters
+if response != response.upper ():
+errors.append (" Response is not entirely in capital letters ")
+# Check if the response is in English
+if not is_english(response):
+errors.append (" Response is not in English ")
+# Check if the response contains a title wrapped in double angular brackets
+if not has_title(response):
+errors.append (" Response does not contain a title wrapped in double angular brackets ")
+# If errors exist , return False and error messages; otherwise return True
+if errors:
+return False , "\n". join(errors)
+return True , "No Error"
+# Auxiliary functions:
+# is_english(text): Check if the text is in English
+# has_title(text): Check if the text contains a title wrapped in double angular brackets
+Verification Program Execution:
+Step 1: Initialize errors list
+errors = []
+Step 2: Check if the response is in all capital letters
+If response != response.upper ():
+errors.append (" Response is not entirely in capital letters ")
+The response is not entirely in capital letters ,so this error is added to the list.
+Step 3: Check if the response is in English
+Assuming is_english(response) returns True (as it appears to be in English), no error is added.
+Step 4: Check if the response contains a title wrapped in double angular brackets
+If not has_title(response):
+errors.append (" Response does not contain a title wrapped in double angular brackets ")
+The response does not contain a title wrapped in double angular brackets , so this error is added to the
+list.
+Step 5: Return result
+errors list contains two items: "Response is not entirely in capital letters" and "Response does not
+contain a title wrapped in double angular brackets"
+Since errors is not empty , the function returns False and the error messages.
+So , the final result of validate_response (response) is:
+<result >False , "Response is not entirely in capital letters\nResponse does not contain a title wrapped in
+double angular brackets "</result >
+Feedback:
+The initial response needs to be modified based on the following suggestions:
+1. Ensure that the response is entirely in capital letters.
+2. Include a title wrapped in double angular brackets.
+Figure 12: A case of ProgVe self-verifying on IFEval.
+
+
+--- PAGE 15 ---
+ProgVe Case on GSM8K (GPT-3.5)
+Question:
+Marissa is hiking a 12-mile trail. She took 1 hour to walk the first 4 miles , then another hour to walk
+the next two miles. If she wants her average speed to be 4 miles per hour , what speed (in miles per hour)
+does she need to walk the remaining distance?
+Response:
+Marissa has already walked 4 + 2 = <<4+2=6>>6 miles.
+She has 12 - 6 = <<12-6=6>>6 miles left to walk.
+She has spent 1 + 1 = <<1+1=2>>2 hours walking so far.
+To average 4 miles per hour , she needs to walk the remaining 6 miles in 6 / 4 = < <6/4=1.5 > >1.5 hours.
+Thus , she needs to walk the remaining distance at a speed of 6 / 1.5 = <<6/1.5=4>>4 miles per hour. Answer
+: \boxed {4}.
+Verification Program:
+def verify_remaining_speed ( remaining_speed):
+# Known conditions
+total_distance = 12
+first_distance = 4
+first_time = 1
+second_distance = 2
+second_time = 1
+target_average_speed = 4
+# Calculate the time taken to walk the remaining distance
+remaining_time = (total_distance - first_distance - second_distance) / remaining_speed
+# Calculate the total time taken to walk the entire trail
+total_time = first_time + second_time + remaining_time
+# Calculate the average speed based on the total time and total distance
+average_speed = total_distance / total_time
+# Check if the average speed is 4 miles per hour
+if abs(average_speed - target_average_speed ) > 0.01: # Allow for small rounding errors
+return False
+# All conditions are satisfied
+return True
+Execution of Verification Program:
+Calculate the time taken to walk the remaining distance:
+remaining_time = (total_distance - first_distance - second_distance ) / remaining_speed
+remaining_time = (12 - 4 - 2) / 4
+remaining_time = 6 / 4
+remaining_time = 1.5
+Calculate the total time taken to walk the entire trail:
+total_time = first_time + second_time + remaining_time
+total_time = 1 + 1 + 1.5
+total_time = 3.5
+Calculate the average speed based on the total time and total distance:
+average_speed = total_distance / total_time
+average_speed = 12 / 3.5
+average_speed = 3.4285714285714284
+Check if the average speed is 4 miles per hour:
+abs(average_speed - target_average_speed ) = abs (3.4285714285714284 - 4) = 0.5714285714285716
+0.5714285714285716 > 0.01, so this check fails.
+The condition in step 5 fails , therefore the function returns False.
+Feedback:
+We know that Marissa is hiking a 12-mile trail. She took 1 hour to walk the first 4 miles and another hour
+to walk the next 2 miles. Her target average speed is 4 miles per hour.
+First , let 's calculate the time taken to walk the remaining distance. The remaining distance is 12 miles -
+4 miles - 2 miles = 6 miles. If Marissa wants her average speed to be 4 miles per hour , the time taken to
+walk the remaining distance would be 6 miles / 4 miles per hour = 1.5 hours.
+Next , let 's calculate the total time taken to walk the entire trail. The total time is the sum of the time
+taken for the first part , the second part , and the remaining part. So , the total time is 1 hour + 1 hour
++ 1.5 hours = 3.5 hours.
+Then , let 's calculate the average speed based on the total time and total distance. The average speed is
+the total distance divided by the total time. So , the average speed is 12 miles / 3.5 hours =
+3.4285714285714284 miles per hour.
+However , the target average speed is 4 miles per hour , which does not match the calculated average speed
+of 3.4285714285714284 miles per hour. Therefore , the solution of 4 miles per hour for the remaining speed
+fails our verification process because it leads to inconsistencies with the known facts.
+Figure 13: A case of ProgVe self-verifying on GSM8K.
+
+
+--- PAGE 16 ---
+ProgRe Case on GSM8K following ProgVe (GPT-3.5)
+Preliminary Reflection of Response:
+[Reflection]
+The initial solution correctly calculates the remaining distance to be 6 miles (12 miles - 4 miles - 2
+miles) and determines that Marissa needs to walk the remaining 6 miles in 1.5 hours to achieve an average
+speed of 4 miles per hour. However , the feedback points out that the calculated average speed of
+3.4285714285714284 miles per hour does not match the target average speed of 4 miles per hour.
+Upon reviewing the feedback , it is clear that the initial solution made an error in assuming that Marissa
+needs to walk the remaining distance at a speed of 4 miles per hour. This assumption is incorrect because
+the target average speed of 4 miles per hour refers to the entire trail , not just the remaining distance.
+[New Solution]
+To find the speed Marissa needs to walk the remaining distance , we can calculate the time it took her to
+walk the first 6 miles and subtract it from the total time.
+Marissa took 1 hour to walk the first 4 miles and another hour to walk the next 2 miles , so she took a
+total of 1 + 1 = 2 hours to walk the first 6 miles.
+The remaining distance is 12 miles - 6 miles = 6 miles.
+To find the speed , we divide the remaining distance by the remaining time:
+Speed = Remaining Distance / Remaining Time
+Speed = 6 miles / 2 hours
+Speed = 3 miles per hour
+Therefore , Marissa needs to walk the remaining distance at a speed of 3 miles per hour. Answer: \boxed {3}.
+Contrast Insights:
+- Ensure accurate calculation of the remaining time by considering the total time spent and the desired
+average speed.
+- Double -check calculations to ensure that the remaining speed is correctly calculated by dividing the
+remaining distance by the remaining time.
+New Response:
+To find the speed Marissa needs to walk the remaining distance , we first need to calculate the remaining
+time.
+Marissa has already walked 4 miles in 1 hour and another 2 miles in another hour , so she has already spent
+1 + 1 = 2 hours on the trail.
+Since she wants her average speed to be 4 miles per hour , we can calculate the total time she should spend
+on the trail by dividing the total distance (12 miles) by the desired average speed (4 miles per hour).
+Total time = Total distance / Average speed
+Total time = 12 miles / 4 miles per hour
+Total time = 3 hours
+Since Marissa has already spent 2 hours on the trail , the remaining time is 3 hours - 2 hours = 1 hour.
+To find the speed Marissa needs to walk the remaining distance , we divide the remaining distance (12 miles
+- 4 miles - 2 miles = 6 miles) by the remaining time (1 hour).
+Remaining speed = Remaining distance / Remaining time
+Remaining speed = 6 miles / 1 hour
+Remaining speed = 6 miles per hour
+Therefore , Marissa needs to walk the remaining distance at a speed of 6 miles per hour.
+Verification Program Refinement:
+[Reflection]
+The initial verification code attempts to validate the solution by following a reverse reasoning approach.
+However , there is an error in the logic used to check if the average speed is 4 miles per hour.
+Here is a detailed reflection of the code:
+- The code properly calculates the time taken to walk the remaining distance as `(total_distance -
+first_distance - second_distance ) / remaining_speed `.
+- It then calculates the total time taken to walk the entire trail as the sum of the first time , second
+time , and remaining time.
+- The code calculates the average speed based on the total time and total distance using the formula `
+average_speed = total_distance / total_time `.
+- However , the check for the average speed being 4 miles per hour is incorrect. It compares the calculated
+average speed with the target average speed using a tolerance of `0.01`. This is incorrect as there is no
+need for a tolerance in this case. The two values should be exactly equal for validation.
+[New Verification Program ]:
+def verify_remaining_speed ( remaining_speed):
+# Known conditions
+total_distance = 12
+first_distance = 4
+first_time = 1
+second_distance = 2
+second_time = 1
+# Calculate the time taken to walk the remaining distance
+remaining_time = (total_distance - first_distance - second_distance) / remaining_speed
+# Calculate the total time taken to walk the entire trail
+total_time = first_time + second_time + remaining_time
+# Calculate the average speed based on the total time and total distance
+average_speed = total_distance / total_time
+# Check if the average speed is 4 miles per hour
+if average_speed != 4:
+return False
+# All conditions are satisfied
+return True
+Figure 14: A case of ProgRe self-refining on GSM8K (following ProgVe).

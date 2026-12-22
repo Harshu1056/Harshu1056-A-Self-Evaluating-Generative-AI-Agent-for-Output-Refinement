@@ -1,0 +1,588 @@
+
+
+--- PAGE 1 ---
+Article
+DeepSeek-R1 incentivizes reasoning in LLMs
+through reinforcement learning
+https://doi.org/10.1038/s41586-025-09422-z General reasoning represents a long-standing and formidable challenge in artificial
+intelligence (AI). Recent breakthroughs, exemplified by large language models
+Received: 14 February 2025
+(LLMs)1,2 and chain-of-thought (CoT) prompting3, have achieved considerable
+Accepted: 17 July 2025
+success on foundational reasoning tasks. However, this success is heavily contingent
+Published online: 17 September 2025
+on extensive human-annotated demonstrations and the capabilities of models are
+Open access still insufficient for more complex problems. Here we show that the reasoning
+abilities of LLMs can be incentivized through pure reinforcement learning (RL),
+Check for updates
+obviating the need for human-labelled reasoning trajectories. The proposed RL
+framework facilitates the emergent development of advanced reasoning patterns,
+such as self-reflection, verification and dynamic strategy adaptation. Consequently,
+the trained model achieves superior performance on verifiable tasks such as
+mathematics, coding competitions and STEM fields, surpassing its counterparts
+trained through conventional supervised learning on human demonstrations.
+Moreover, the emergent reasoning patterns exhibited by these large-scale models
+can be systematically used to guide and enhance the reasoning capabilities of
+smaller models.
+Reasoning capability, the cornerstone of human intelligence, enables whereas unrestricted RL training can better incentivize the emergence
+complex cognitive tasks ranging from mathematical problem-solving of new reasoning capabilities in LLMs. Through this process, detailed
+to logical deduction and programming. Recent advances in AI have in the next section, our model (referred to as DeepSeek-R1-Zero) natu-
+demonstrated that LLMs can exhibit emergent behaviours, including rally developed diverse and sophisticated reasoning behaviours. To
+reasoning abilities, when scaled to a sufficient size4,5. However, achiev- solve reasoning problems, the model exhibits a tendency to generate
+ing such capabilities in pre-training typically demands substantial longer responses, incorporating verification, reflection and the explo-
+computational resources. In parallel, a complementary line of research ration of alternative approaches within each response. Although we
+has demonstrated that LLMs can be effectively augmented through CoT do not explicitly teach the model how to reason, it successfully learns
+prompting. This technique, which involves either providing carefully improved reasoning strategies through RL.
+designed few-shot examples or using minimalistic prompts such as Although DeepSeek-R1-Zero demonstrates excellent reasoning capa-
+“Let’s think step by step”3,6, enables models to produce intermediate bilities, it faces challenges such as poor readability and language mixing,
+reasoning steps, thereby substantially enhancing their performance occasionally combining English and Chinese in a single CoT response.
+on complex tasks. Similarly, further performance gains have been Furthermore, the rule-based RL training stage of DeepSeek-R1-Zero is
+observed when models learn high-quality, multistep reasoning tra- narrowly focused on reasoning tasks, resulting in limited performance
+jectories during the post-training phase2,7. Despite their effectiveness, in broader areas such as writing and open-domain question answering.
+these approaches exhibit notable limitations. Their dependence on To address these challenges, we introduce DeepSeek-R1, a model trained
+human-annotated reasoning traces slows scalability and introduces through a multistage learning framework that integrates rejection sam-
+cognitive biases. Furthermore, by constraining models to replicate pling, RL and supervised fine-tuning, detailed in the ‘DeepSeek-R1’ sec-
+human thought processes, their performance is inherently capped tion. This training pipeline enables DeepSeek-R1 to inherit the reasoning
+by the human-provided exemplars, which prevents the exploration capabilities of its predecessor, DeepSeek-R1-Zero, while aligning model
+of superior, non-human-like reasoning pathways. behaviour with human preferences through further non-reasoning data.
+To tackle these issues, we aim to explore the potential of LLMs for To enable broader access to powerful AI at a lower energy cost, we
+developing reasoning abilities through self-evolution in a RL frame- have distilled several smaller models and made them publicly available.
+work, with minimal reliance on human labelling efforts. Specifically, These distilled models exhibit strong reasoning capabilities, surpassing
+we build on DeepSeek-V3 Base8 and use Group Relative Policy Optimi- the performance of their original instruction-tuned counterparts. We
+zation (GRPO)9 as our RL framework. The reward signal is only based believe that these instruction-tuned versions will also greatly contribute
+on the correctness of final predictions against ground-truth answers, to the research community by providing a valuable resource for under-
+without imposing constraints on the reasoning process itself. Nota- standing the mechanisms underlying long CoT reasoning models and
+bly, we bypass the conventional supervised fine-tuning (SFT) phase for promoting the development of more powerful reasoning models.
+before RL training. This design choice originates from our hypothesis We release DeepSeek-R1-Zero, DeepSeek-R1, data samples and distilled
+that human-defined reasoning patterns may limit model exploration, models to the public as described in the ‘Code availability’ section.
+A list of authors and their affiliations appears at the end of the paper.
+Nature | Vol 645 | 18 September 2025 | 633
+
+
+--- PAGE 2 ---
+Article
+0.9
+0.8
+0.7
+0.6
+0.5
+0.4
+0.3
+0.2
+0 2,000 4,000 6,000 8,000 10,000
+Steps
+As well as the progressive enhancement of reasoning capabilities
+DeepSeek-R1-Zero
+during training, DeepSeek-R1-Zero also demonstrates self-evolutionary
+To implement large-scale RL of DeepSeek-R1-Zero, we use a highly behaviour with RL training. As shown in Fig. 1b, DeepSeek-R1-Zero
+efficient RL pipeline. Specifically, we use GRPO9 as our RL algorithm, exhibits a steady increase in thinking time throughout training, driven
+described in Methods section ‘GRPO’. Furthermore, we use a rule-based only by intrinsic adaptation rather than external modifications. Mak-
+reward system to compute accuracy and format rewards, with detailed ing use of long CoT, the model progressively refines its reasoning,
+methodologies outlined in Methods section ‘Reward design’. Further- generating hundreds to thousands of tokens to explore and improve
+more, our high-performance RL infrastructure is described in Sup- its problem-solving strategies.
+plementary Information, section 2.1, ensuring scalable and efficient The increase in thinking time helps with the autonomous develop-
+training. ment of sophisticated behaviours. Specifically, DeepSeek-R1-Zero
+Specifically, we apply the RL technique on the DeepSeek-V3 Base to increasingly exhibits advanced reasoning strategies such as reflective
+train DeepSeek-R1-Zero. During training, we design a straightforward reasoning and systematic exploration of alternative solutions provided
+template to require DeepSeek-R1-Zero to first produce a reasoning in Extended Data Fig. 1a, substantially boosting its performance on
+process, followed by the final answer. The prompt template is written verifiable tasks such as maths and coding. Notably, during training,
+as below. DeepSeek-R1-Zero exhibits an ‘aha moment’, shown in Table 1, character-
+“A conversation between User and Assistant. The User asks a question ized by a sudden increase in the use of the word ‘wait’ during reflections,
+and the Assistant solves it. The Assistant first thinks about the reasoning provided in Extended Data Fig. 1b. This moment marks a distinct change
+process in the mind and then provides the User with the answer. The in reasoning patterns and clearly shows the self-evolution process of
+reasoning process and answer are enclosed within <think>...</think> DeepSeek-R1-Zero.
+and <answer>...</answer> tags, respectively, that is, <think> reasoning The self-evolution of DeepSeek-R1-Zero underscores the power and
+process here </think><answer> answer here </answer>. User: prompt. beauty of RL: rather than explicitly teaching the model how to solve a
+Assistant:”, in which the prompt is replaced with the specific reason- problem, we simply provide it with the right incentives and it autono-
+ing question during training. We intentionally limit our constraints to mously develops advanced problem-solving strategies. This serves as
+this structural format, avoiding any content-specific biases to ensure a reminder of the potential of RL to unlock higher levels of capabilities
+that we can accurately observe the natural progression of the model in LLMs, paving the way for more autonomous and adaptive models
+during the RL process. in the future.
+Figure 1a shows the performance trajectory of DeepSeek-R1-Zero
+on the American Invitational Mathematics Examination (AIME) 2024
+DeepSeek-R1
+benchmark throughout the RL training process, in which the
+average pass@1 score on AIME 2024 shows a marked increase, Although DeepSeek-R1-Zero exhibits strong reasoning capabilities,
+jumping from an initial value of 15.6% to 77.9%. Also, by using the it faces several issues. DeepSeek-R1-Zero struggles with challenges
+self-consistency decoding10, the performance of the model can be such as poor readability and language mixing, as DeepSeek-V3 Base
+further improved, achieving an accuracy of 86.7%. This performance is trained on several languages, especially English and Chinese. To
+greatly surpasses the average performance across all human com- address these issues, we develop DeepSeek-R1, whose pipeline is illus-
+petitors of the AIME. Besides the maths competitions, as shown in trated in Fig. 2. In the initial stage, we collect thousands of cold-start
+Supplementary Fig. 8, DeepSeek-R1-Zero also achieves remark- data that exhibit a conversational, human-aligned thinking process,
+able performance in coding competitions and graduate-level biol- as detailed in Supplementary Information, section 2.3.2. RL training
+ogy, physics and chemistry problems. These results underscore is then applied with hyperparameters in Methods section ‘Training
+the effectiveness of RL in enhancing the reasoning capabilities of details of the first RL stage’, data details in Supplementary Infor-
+LLMs. mation, section 2.3.1, to improve the model performance with the
+634 | Nature | Vol 645 | 18 September 2025
+ycaruccA
+a
+DeepSeek-R1-Zero AIME accuracy during training
+r1-zero-pass@1 20,000
+r1-zero-cons@16
+Human participant
+17,500
+15,000
+12,500
+10,000
+7,500
+5,000
+2,500
+0
+0 2,000 4,000 6,000 8,000 10,000
+Steps
+esnopser
+rep
+htgnel
+egarevA
+b
+DeepSeek-R1-Zero average length per response during training
+Fig. 1 | Accuracy and output length of DeepSeek-R1-Zero throughout the participants in the AIME competition. b, The average response length of
+training process. a, AIME accuracy of DeepSeek-R1-Zero during training. AIME DeepSeek-R1-Zero on the training set during the RL process. DeepSeek-R1-Zero
+takes a mathematical problem as input and a number as output, illustrated in naturally learns to solve reasoning tasks with more thinking time. Note that a
+Extended Data Table 1. pass@1 and cons@16 are described in Supplementary training step refers to a single policy update operation.
+Information, section 4.1. The baseline is the average score achieved by human
+
+
+--- PAGE 3 ---
+Table 1 | An interesting ‘aha moment’ of an intermediate Olympiad (CNMO 2024)28 and AIME 2024 (ref. 29). The details of these
+version of DeepSeek-R1-Zero benchmarks are provided in Supplementary Tables 15–29.
+Table 2 summarizes the performance of DeepSeek-R1 across several
+Question: If a > 1, then the sum of the real solutions of a −− a + x = x is equal to developmental stages, as outlined in Fig. 2. A comparison between
+Response: <think> DeepSeek-R1-Zero and DeepSeek-R1 Dev1 reveals substantial improve-
+To solve the equation a − a + x = x, let’s start by squaring both … ments in instruction-following, as evidenced by higher scores on the
+( a − a + x )2 = x2 ⇒ a − a + x = x2. IF-Eval and Arena-Hard benchmarks. However, owing to the limited
+size of the cold-start dataset, Dev1 exhibits a partial degradation in
+Rearrange to isolate the inner square root term:
+reasoning performance compared with DeepSeek-R1-Zero, most
+(a − x2)2 = a + x ⇒ a2 − 2ax2 + (x2)2 = a + x ⇒ x4 − 2ax2 − x + (a2 − a) = 0
+notably on the AIME benchmark. By contrast, DeepSeek-R1 Dev2
+…
+demonstrates marked performance enhancements on benchmarks
+Wait, wait. Wait. That’s an aha moment I can flag here.
+that require advanced reasoning skills, including those focused on
+Let’s reevaluate this step by step to identify whether the correct sum can be …
+code generation, mathematical problem solving and STEM-related
+We started with the equation:
+tasks. Benchmarks targeting general-purpose tasks, such as Alpac-
+a − a + x = x aEval 2.0, show marginal improvement. These results indicate that
+First, let’s square both sides: reasoning-oriented RL considerably enhances reasoning capabili-
+a − a + x = x2 ⇒ a + x = a − x2 ties while exerting limited influence on user-preference-oriented
+Next, I could square both sides again, treating the equation: … benchmarks.
+… DeepSeek-R1 Dev3 integrates both reasoning and non-reasoning
+datasets into the SFT pipeline, thereby enhancing the proficiency of
+The model learns to rethink using an anthropomorphic tone. This is also an aha moment for
+us, allowing us to witness the power and beauty of RL. the model in both reasoning and general language-generation tasks.
+Compared with Dev2, DeepSeek-R1 Dev3 achieves notable performance
+improvements on AlpacaEval 2.0 and Aider-Polyglot, attributable to the
+conversational thinking process and language consistency. Subse- inclusion of large-scale non-reasoning corpora and code-engineering
+quently, we apply rejection sampling and SFT once more. This stage datasets. Finally, comprehensive RL training on DeepSeek-R1 Dev3
+incorporates both reasoning and non-reasoning datasets into the SFT using mixed reasoning-focused and general-purpose data produced
+process, as detailed in Supplementary Information, section 2.3.3, ena- the final DeepSeek-R1. Marginal improvements occurred in code
+bling the model to not only excel in reasoning tasks but also demon- and mathematics benchmarks, as substantial reasoning-specific RL
+strate advanced writing capabilities. To further align the model with was done in previous stages. The primary advancements in the final
+human preferences, we implement a secondary RL stage designed DeepSeek-R1 were in general instruction-following and user-preference
+to enhance the helpfulness and harmlessness of the model while benchmarks, with AlpacaEval 2.0 improving by 25% and Arena-Hard
+simultaneously refining its reasoning capabilities. The reward model by 17%.
+is described in Methods section ‘Reward design’ and RL hyperpa- We also compare DeepSeek-R1 with other models in Supplementary
+rameters are in Methods section ‘Training details of the second RL Information, section 4.2. Model safety evaluations are provided in
+stage’. The total training cost is listed in Supplementary Information, Supplementary Information, section 4.3. A comprehensive analysis of
+section 2.4.4. evaluation is provided in Supplementary Information, section 5, includ-
+We evaluate our models on MMLU11, MMLU-Redux12, MMLU-Pro13, ing a comparison with DeepSeek-V3, performance evaluations on both
+DROP14, C-Eval15, IFEval16, FRAMES17, GPQA Diamond18, SimpleQA19, fresh test sets, a breakdown of mathematical capabilities by category
+C-SimpleQA20, CLUEWSC21, AlpacaEval 2.0 (ref. 22), Arena-Hard23, and an investigation of test-time scaling behaviour. Supplementary
+SWE-bench Verified24, Aider-Polyglot25, LiveCodeBench26 (2024-08– Information, section 6 shows that the strong reasoning capability can
+2025-01), Codeforces27, Chinese National High School Mathematics be transferred to smaller models.
+DeepSeek-V3 DeepSeek-V3 DeepSeek-V3
+DeepSeek-V3
+Base Base Base
+RL SFT
+SFT
+Reasoning prompts Non-reasoning
+Cold-start long CoT Sampling
+Models
+Accuracy and format Reasoning
+Prompts + responses
+DeepSeek-R1 DeepSeek-R1 DeepSeek-R1 Training algorithms
+-Zero Dev1 Dev3
+Prompts
+Sampling
+RL RL Rewards
+Reasoning prompts Diverse prompts Post-processing
+Reasoning prompts
+Filter Refine Rule-based reward Rule-based reward
+and language consistency and preference reward
+Accuracy DeepSeek-V3
+and format + human
+DeepSeek-R1
+DeepSeek-R1
+Dev2
+Fig. 2 | The multistage pipeline of DeepSeek-R1. A detailed background on DeepSeek-V3 Base and DeepSeek-V3 is provided in Supplementary Information,
+section 1.1. The models DeepSeek-R1 Dev1, Dev2 and Dev3 represent intermediate checkpoints in this pipeline.
+Nature | Vol 645 | 18 September 2025 | 635
+
+
+--- PAGE 4 ---
+Article
+Table 2 | Experimental results at each stage of DeepSeek-R1
+Benchmark (metric) R1-Zero R1 Dev1 R1 Dev2 R1 Dev3 R1
+English MMLU (EM) 88.8 89.1 91.2 91.0 90.8
+MMLU-Redux (EM) 85.6 90.0 93.0 93.1 92.9
+MMLU-Pro (EM) 68.9 74.1 83.8 83.1 84.0
+DROP (3-shot F1) 89.1 89.8 91.1 88.7 92.2
+IF-Eval (Prompt Strict) 46.6 71.7 72.0 78.1 83.3
+GPQA Diamond (Pass@1) 75.8 66.1 70.7 71.2 71.5
+SimpleQA (Correct) 30.3 17.8 28.2 24.9 30.1
+FRAMES (Acc.) 82.3 78.5 81.8 81.9 82.5
+AlpacaEval 2.0 (LC-winrate) 24.7 50.1 55.8 62.1 87.6
+Arena-Hard (GPT-4-1106) 53.6 77.0 73.2 75.6 92.3
+Code LiveCodeBench (Pass@1-COT) 50.0 57.5 63.5 64.6 65.9
+Codeforces (Percentile) 80.4 84.5 90.5 92.1 96.3
+Codeforces (Rating) 1,444 1,534 1,687 1,746 2,029
+SWE-bench Verified (Resolved) 43.2 39.6 44.6 45.6 49.2
+Aider-Polyglot (Acc.) 12.2 6.7 25.6 44.8 53.3
+Maths AIME 2024 (Pass@1) 77.9 59.0 74.0 78.1 79.8
+MATH-500 (Pass@1) 95.9 94.2 95.9 95.4 97.3
+CNMO 2024 (Pass@1) 88.1 58.0 73.9 77.3 78.8
+Chinese CLUEWSC (EM) 93.1 92.8 92.6 91.6 92.8
+C-Eval (EM) 92.8 85.7 91.9 86.4 91.8
+C-SimpleQA (Correct) 66.4 58.8 64.2 66.9 63.7
+Numbers in bold denote that the performance is statistically significant (t-test with P < 0.01).
+Ethics and safety statement Structure output and tool use
+With the advancement in the reasoning capabilities of DeepSeek-R1, At present, the structural output capabilities of DeepSeek-R1 remain
+we deeply recognize the potential ethical risks. For example, R1 can suboptimal compared with existing models. Moreover, DeepSeek-R1
+be subject to jailbreak attacks, leading to the generation of dangerous cannot make use of tools, such as search engines and calculators, to
+content such as explosive manufacturing plans, whereas the enhanced improve the performance of output. However, as it is not hard to build
+reasoning capabilities enable the model to provide plans with better a RL environment for structure output and tool use, we believe that the
+operational feasibility and executability. Besides, a public model is issue will be addressed in the next version.
+also vulnerable to further fine-tuning that could compromise inherent
+safety protections. Token efficiency
+In Supplementary Information, section 4.3, we present a compre- Unlike conventional test-time computation scaling approaches, such
+hensive safety report from several perspectives, including perfor- as majority voting or Monte Carlo tree search (MCTS), DeepSeek-R1
+mance on open-source and in-house safety evaluation benchmarks, dynamically allocates computational resources during inference
+and safety levels across several languages and against jailbreak according to the complexity of the problem at hand. Specifically, it
+attacks. These comprehensive safety analyses conclude that the uses fewer tokens to solve simple tasks but generating more tokens
+inherent safety level of the DeepSeek-R1 model, compared with other for complex tasks. Nevertheless, there remains room for further opti-
+state-of-the-art models, is generally at a moderate level (compara- mization in terms of token efficiency, as instances of excessive rea-
+ble with GPT-4o (2024-05-13)30). Besides, when coupled with the risk soning—manifested as overthinking—are still observed in response
+control system, the safety level of the model is increased to a superior to simpler questions.
+standard.
+Language mixing
+DeepSeek-R1 is at present optimized for Chinese and English, which
+Conclusion, limitation and future work
+may result in language-mixing issues when handling queries in other
+We present DeepSeek-R1-Zero and DeepSeek-R1, which rely on languages. For instance, DeepSeek-R1 might use English for reasoning
+large-scale RL to incentivize model reasoning behaviours. Our results and responses, even if the query is in a language other than English
+demonstrate that pre-trained checkpoints inherently have substan- or Chinese. We aim to address this limitation in future updates. The
+tial potential for complex reasoning tasks. We believe that the key to limitation may be related to the base checkpoint, DeepSeek-V3 Base,
+unlocking this potential lies not in large-scale human annotation but which mainly uses Chinese and English, so that it can achieve better
+in the provision of hard reasoning questions, a reliable verifier and results with the two languages in reasoning.
+sufficient computational resources for RL. Sophisticated reasoning
+behaviours, such as self-verification and reflection, seemed to emerge Prompting engineering
+organically during the RL process. When evaluating DeepSeek-R1, we observe that it is sensitive to
+Even if DeepSeek-R1 achieves frontier results on reasoning prompts. Few-shot prompting consistently degrades its performance.
+benchmarks, it still faces several capability limitations, as outlined Therefore, we recommend that users directly describe the problem and
+below. specify the output format using a zero-shot setting for optimal results.
+636 | Nature | Vol 645 | 18 September 2025
+
+
+--- PAGE 5 ---
+7. Chung, H. W. et al. Scaling instruction-finetuned language models. J. Mach. Learn. Res.
+Software-engineering tasks 25, 1–53 (2024).
+8. DeepSeek-AI et al. DeepSeek-V3 technical report. Preprint at https://doi.org/10.48550/
+Owing to the long evaluation times, which affect the efficiency of arXiv.2412.19437 (2025).
+the RL process, large-scale RL has not been applied extensively in 9. Shao, Z. et al. DeepSeekMath: pushing the limits of mathematical reasoning in open
+language models. Preprint at https://doi.org/10.48550/arXiv.2402.03300 (2024).
+software-engineering tasks. As a result, DeepSeek-R1 has not demon-
+10. Wang, X. et al. Self-consistency improves chain of thought reasoning in language
+strated a huge improvement over DeepSeek-V3 on software-engineering models. In 11th International Conference on Learning Representations (ICLR, 2023).
+benchmarks. Future versions will address this by implementing rejec- 11. Hendrycks, D. et al. Measuring massive multitask language understanding.
+In 9th International Conference on Learning Representations (ICLR, 2021).
+tion sampling on software-engineering data or incorporating asyn-
+12. Gema, A. P. et al. Are we done with MMLU? In Proc. 2025 Conference of the Nations of the
+chronous evaluations during the RL process to improve efficiency. Americas Chapter of the Association for Computational Linguistics: Human Language
+Beyond specific capability limitations, the pure RL methodology Technologies (eds Chiruzzo, L. et al.) Vol. 1 (Long Papers), 5069–5096 (ACL, 2025).
+13. Wang, Y. et al. MMLU-Pro: a more robust and challenging multi-task language
+itself also presents inherent challenges:
+understanding benchmark. In Advances in Neural Information Processing Systems 37
+(eds Globersons, A. et al.) 95266–95290 (ACM, 2024).
+Reward hacking 14. Dua, D. et al. DROP: a reading comprehension benchmark requiring discrete reasoning
+over paragraphs. In Proc. 2019 Conference of the North American Chapter of the
+The success of pure RL depends on reliable reward signals. In this study,
+Association for Computational Linguistics: Human Language Technologies Vol. 1
+we ensure reward reliability through a reasoning-domain rule-based (Long and Short Papers) (eds Burstein, J. et al.) 2368–2378 (ACL, 2019).
+reward model. However, such dependable reward models are diffi- 15. Huang, Y. et al. C-EVAL: a multi-level multi-discipline Chinese evaluation suite
+for foundation models. In Advances in Neural Information Processing Systems 36
+cult to construct for certain tasks, such as writing. If the reward signal
+(eds Oh, A. et al.) 62991–63010 (ACM, 2023).
+is assigned by a model instead of predefined rules, it becomes more 16. Zhou, J. et al. Instruction-following evaluation for large language models. Preprint at
+susceptible to exploitation as training progresses, which means that https://doi.org/10.48550/arXiv.2311.07911 (2023).
+17. Krishna, S. et al. Fact, fetch, and reason: a unified evaluation of retrieval-augmented
+the policy model may find shortcuts to hack the reward model. Con-
+generation. In Proc. 2025 Conference of the Nations of the Americas Chapter of the
+sequently, for complex tasks that cannot be effectively evaluated by Association for Computational Linguistics: Human Language Technologies Vol. 1 (Long
+a reliable reward model, scaling up pure RL methods remains an open Papers) 4745–4759 (ACL, 2025).
+18. Rein, D. et al. GPQA: a graduate-level Google-proof Q&A benchmark. Preprint at https://
+challenge.
+doi.org/10.48550/arXiv.2311.12022 (2023).
+In this work, for tasks that cannot obtain a reliable signal, DeepSeek-R1 19. OpenAI. Introducing SimpleQA; https://openai.com/index/introducing-simpleqa/ (2024).
+uses human annotation to create supervised data and only conducts 20. He, Y. et al. Chinese SimpleQA: a Chinese factuality evaluation for large language
+models. In Proc. 63rd Annual Meeting of the Association for Computational Linguistics
+RL for hundreds of steps. We hope that, in the future, a robust reward
+Vol. 1 (Long Papers), 19182–19208 (ACL, 2025).
+model can be obtained to address such issues. 21. Xu, L. et al. CLUE: a Chinese Language Understanding Evaluation benchmark. In Proc.
+With the advent of pure RL methods such as DeepSeek-R1, the 28th International Conference on Computational Linguistics (eds Scott, D. et al.) 4762–4772
+(International Committee on Computational Linguistics, 2020).
+future holds immense potential for solving any task that can be effec-
+22. Dubois, Y., Galambosi, B., Liang, P. & Hashimoto, T. B. Length-controlled AlpacaEval: a
+tively evaluated by a verifier, regardless of its complexity for humans. simple way to debias automatic evaluators. Preprint at https://doi.org/10.48550/arXiv.
+Machines equipped with such advanced RL techniques are poised to 2404.04475 (2025).
+23. Li, T. et al. From crowdsourced data to high-quality benchmarks: Arena-Hard and
+surpass human capabilities in these domains, driven by their ability
+BenchBuilder pipeline. Preprint at https://doi.org/10.48550/arXiv.2406.11939 (2024).
+to optimize performance iteratively through trial and error. However, 24. OpenAI. Introducing SWE-bench verified; https://openai.com/index/introducing-swe-
+challenges remain for tasks for which constructing a reliable reward bench-verified/ (2024).
+25. Aider. Aider LLM leaderboards; https://aider.chat/docs/leaderboards/ (2024).
+model is inherently difficult. In such cases, the lack of a robust feedback
+26. Jain, N. et al. LiveCodeBench: holistic and contamination free evaluation of large
+mechanism may slow progress, suggesting that future research should language models for code. In 13th International Conference on Learning Representations
+focus on developing innovative approaches to define and refine reward (ICLR, 2024).
+27. Mirzayanov, M. Codeforces; https://codeforces.com/ (2025).
+structures for these complex, less verifiable problems. 28. Chinese Mathematical Society (CMS). Chinese National High School Mathematics
+Furthermore, making use of tools during the reasoning process Olympiad; https://www.cms.org.cn/Home/comp/comp/cid/12.html (2024).
+holds notable promise. Whether it is using tools such as compilers or 29. Mathematical Association of America. American Invitational Mathematics Examination;
+https://maa.org/maa-invitational-competitions (2024).
+search engines to retrieve or compute necessary information or using 30. OpenAI. Hello GPT-4o; https://openai.com/index/hello-gpt-4o/ (2024).
+external tools such as biological or chemical reagents to validate final
+results in the real world, this integration of tool-augmented reason- Publisher’s note Springer Nature remains neutral with regard to jurisdictional claims in
+ing could greatly enhance the scope and accuracy of machine-driven published maps and institutional affiliations.
+solutions.
+Open Access This article is licensed under a Creative Commons Attribution
+4.0 International License, which permits use, sharing, adaptation, distribution
+and reproduction in any medium or format, as long as you give appropriate
+Online content credit to the original author(s) and the source, provide a link to the Creative Commons licence,
+and indicate if changes were made. The images or other third party material in this article are
+Any methods, additional references, Nature Portfolio reporting summa- included in the article’s Creative Commons licence, unless indicated otherwise in a credit line
+ries, source data, extended data, supplementary information, acknowl- to the material. If material is not included in the article’s Creative Commons licence and your
+intended use is not permitted by statutory regulation or exceeds the permitted use, you will
+edgements, peer review information; details of author contributions need to obtain permission directly from the copyright holder. To view a copy of this licence,
+and competing interests; and statements of data and code availability visit http://creativecommons.org/licenses/by/4.0/.
+are available at https://doi.org/10.1038/s41586-025-09422-z.
+© The Author(s) 2025
+1. Brown, T. B. et al. Language models are few-shot learners. In Advances in Neural Information
+Processing Systems 33 (eds Larochelle, H. et al.) (ACM, 2020). Daya Guo1, Dejian Yang1, Haowei Zhang1, Junxiao Song1, Peiyi Wang1, Qihao Zhu1, Runxin Xu1,
+2. OpenAI et al. GPT4 technical report. Preprint at https://doi.org/10.48550/arXiv.2303.08774 Ruoyu Zhang1, Shirong Ma1, Xiao Bi1, Xiaokang Zhang1, Xingkai Yu1, Yu Wu1, Z. F. Wu1,
+(2024). Zhibin Gou1, Zhihong Shao1, Zhuoshu Li1, Ziyi Gao1, Aixin Liu1, Bing Xue1, Bingxuan Wang1,
+3. Wei, J. et al. Chain-of-thought prompting elicits reasoning in large language models. In Bochao Wu1, Bei Feng1, Chengda Lu1, Chenggang Zhao1, Chengqi Deng1, Chong Ruan1,
+Advances in Neural Information Processing Systems 35 (eds Koyejo, S. et al.) 24824–24837 Damai Dai1, Deli Chen1, Dongjie Ji1, Erhang Li1, Fangyun Lin1, Fucong Dai1, Fuli Luo1,2,
+(ACM, 2022). Guangbo Hao1, Guanting Chen1, Guowei Li1, H. Zhang1, Hanwei Xu1, Honghui Ding1,
+4. Wei, J. et al. Emergent abilities of large language models. In Transactions on Machine Huazuo Gao1, Hui Qu1, Hui Li1, Jianzhong Guo1, Jiashi Li1, Jingchang Chen1, Jingyang Yuan1,
+Learning Research (eds Kamath, G. et al.) (2022). Jinhao Tu1,3, Junjie Qiu1, Junlong Li1, J. L. Cai1, Jiaqi Ni1, Jian Liang1, Jin Chen1, Kai Dong1,
+5. Kaplan, J. et al. Scaling laws for neural language models. Preprint at https://doi.org/ Kai Hu1,4, Kaichao You1, Kaige Gao1, Kang Guan1, Kexin Huang1,5, Kuai Yu1, Lean Wang1,
+10.48550/arXiv.2001.08361 (2020). Lecong Zhang1, Liang Zhao1, Litong Wang1, Liyue Zhang1, Lei Xu1, Leyi Xia1,
+6. Kojima, T., Gu, S. S., Reid, M., Matsuo, Y. & Iwasawa, Y. Large language models are zero-shot Mingchuan Zhang1, Minghua Zhang1, Minghui Tang1, Mingxu Zhou1, Meng Li1,
+reasoners. In Advances in Neural Information Processing Systems 35 (eds Oh, A. H. et al.) Miaojun Wang1, Mingming Li1, Ning Tian1, Panpan Huang1, Peng Zhang1, Qiancheng Wang1,
+22199–22213 (ACM, 2022). Qinyu Chen1, Qiushi Du1, Ruiqi Ge1, Ruisong Zhang1, Ruizhe Pan1, Runji Wang1, R. J. Chen1,
+Nature | Vol 645 | 18 September 2025 | 637
+
+
+--- PAGE 6 ---
+Article
+R. L. Jin1, Ruyi Chen1, Shanghao Lu1, Shangyan Zhou1, Shanhuang Chen1, Shengfeng Ye1, Yanping Huang1, Yaohui Li1, Yi Zheng1, Yuchen Zhu1, Yunxian Ma1, Ying Tang1, Yukun Zha1,
+Shiyu Wang1, Shuiping Yu1, Shunfeng Zhou1, Shuting Pan1, S. S. Li1, Shuang Zhou1, Yuting Yan1, Z. Z. Ren1, Zehui Ren1, Zhangli Sha1, Zhe Fu1, Zhean Xu1, Zhenda Xie1,
+Shaoqing Wu1, Tao Yun1, Tian Pei1, Tianyu Sun1, T. Wang1, Wangding Zeng1, Wen Liu1, Zhengyan Zhang1, Zhewen Hao1, Zhicheng Ma1, Zhigang Yan1, Zhiyu Wu1, Zihui Gu1, Zijia Zhu1,
+Wenfeng Liang1 ✉, Wenjun Gao1, Wenqin Yu1,5, Wentao Zhang1, W. L. Xiao1, Wei An1, Zijun Liu1,6, Zilin Li1, Ziwei Xie1, Ziyang Song1,7, Zizheng Pan1, Zhen Huang1, Zhipeng Xu1,
+Xiaodong Liu1, Xiaohan Wang1, Xiaokang Chen1, Xiaotao Nie1, Xin Cheng1, Xin Liu1, Xin Xie1, Zhongyu Zhang1 & Zhen Zhang1
+Xingchao Liu1, Xinyu Yang1, Xinyuan Li1,5, Xuecheng Su1, Xuheng Lin1, X. Q. Li1, Xiangyue Jin1,
+Xiaojin Shen1, Xiaosha Chen1, Xiaowen Sun1, Xiaoxiang Wang1, Xinnan Song1, Xinyi Zhou1,
+Xianzu Wang1, Xinxia Shan1, Y. K. Li1, Y. Q. Wang1, Y. X. Wei1, Yang Zhang1, Yanhong Xu1, 1DeepSeek-AI Team, Hangzhou, China. 2Present address: Individual Researcher, Beijing, China.
+Yao Li1, Yao Zhao1, Yaofeng Sun1, Yaohui Wang1, Yi Yu1, Yichao Zhang1, Yifan Shi1, 3Present address: Jianping High School, Shanghai, China. 4Present address: University of
+Yiliang Xiong1, Ying He1, Yishi Piao1, Yisong Wang1, Yixuan Tan1, Yiyang Ma1, Yiyuan Liu1, Science and Technology of China, Hefei, China. 5Present address: Peking University, Beijing,
+Yongqiang Guo1, Yuan Ou1, Yuduan Wang1, Yue Gong1,5, Yuheng Zou1, Yujia He1,5, China. 6Present address: Tsinghua University, Beijing, China. 7Present address: Citadel
+Yunfan Xiong1, Yuxiang Luo1, Yuxiang You1, Yuxuan Liu1, Yuyang Zhou1, Y. X. Zhu1, Securities, Hong Kong SAR, China. ✉e-mail: wenfeng.liang@deepseek.com
+638 | Nature | Vol 645 | 18 September 2025
+
+
+--- PAGE 7 ---
+Methods Moreover, retraining such models necessitates substantial computa-
+tional resources and introduces further complexity into the training
+GRPO pipeline, thereby complicating the overall optimization process.
+GRPO9 is the RL algorithm that we use to train DeepSeek-R1-Zero and
+DeepSeek-R1. It was originally proposed to simplify the training process Model-based rewards. For general data, we resort to reward models
+and reduce the resource consumption of proximal policy optimization to capture human preferences in complex and nuanced scenarios. We
+(PPO)31, which is widely used in the RL stage of LLMs32. The pipeline of build on the DeepSeek-V3 pipeline and use a similar distribution of pref-
+GRPO is shown in Extended Data Fig. 2. erence pairs and training prompts. For helpfulness, we focus exclusively
+For each question q, GRPO samples a group of outputs {o , o ,…, o } on the final summary, ensuring that the assessment emphasizes the use
+1 2 G
+from the old policy π and then optimizes the policy model π by and relevance of the response to the user while minimizing interference
+θold θ
+maximizing the following objective: with the underlying reasoning process. For harmlessness, we evaluate
+the entire response of the model, including both the reasoning process
+J GRPO (θ) = E[q ~ P(Q), {o i } i G =1 ~ π θold (O q)] and the summary, to identify and mitigate any potential risks, biases or
+1 G   π (o q)  π (o q)   harmful content that may arise during the generation process.
+∑ min θ i A , clip θ i , 1 − ϵ, 1 + ϵA  Helpful reward model. For helpful reward model training, we first gen-
+G i=1     π θold (o i q) i   π θold (o i q)   i   (1) erate preference pairs by prompting DeepSeek-V3 using the Arena-Hard
+ prompt format, listed in Supplementary Information, section 2.2, for
+− βDKL (π
+θ
+π
+ref
+)
+
+, which each pair consists of a user query along with two candidate
+ responses. For each preference pair, we query DeepSeek-V3 four times,
+randomly assigning the responses as either Response A or Response B
+π (o q) π (o q) to mitigate positional bias. The final preference score is determined
+DKL (π θ π ref ) = π re ( f o i q) − log π re ( f o i q) − 1, (2) by averaging the four independent judgments, retaining only those
+θ i θ i
+pairs for which the score difference (Δ) exceeds 1 to ensure meaningful
+in which π is a reference policy, ϵ and β are hyperparameters and A distinctions. Furthermore, to minimize length-related biases, we ensure
+ref i
+is the advantage, computed using a group of rewards {r , r ,…, r } cor- that the chosen and rejected responses of the whole dataset have com-
+1 2 G
+responding to the outputs in each group: parable lengths. In total, we curated 66,000 data pairs for training the
+reward model. The prompts used in this dataset are all non-reasoning
+A = r i − mean({r 1 , r 2 , ⋯ , r G }) . (3) questions and are sourced either from publicly available open-source
+i std({r 1 , r 2 , ⋯ , r G }) datasets or from users who have explicitly consented to share their
+data for the purpose of model improvement. The architecture of our
+We give a comparison of GRPO and PPO in Supplementary Informa- reward model is consistent with that of DeepSeek-R1, with the addition
+tion, section 1.3. of a reward head designed to predict scalar preference scores.
+Reward design Reward helpful = RM helpful (Response A , Response B ) (5)
+The reward is the source of the training signal, which decides the direc-
+tion of RL optimization. For DeepSeek-R1-Zero, we use rule-based The helpful reward models were trained with a batch size of 256, a
+rewards to deliver precise feedback for data in mathematical, coding and learning rate of 6 × 10−6 and for a single epoch over the training dataset.
+logical reasoning domains. For DeepSeek-R1, we extend this approach The maximum sequence length during training is set to 8,192 tokens,
+by incorporating both rule-based rewards for reasoning-oriented data whereas no explicit limit is imposed during reward model inference.
+and model-based rewards for general data, thereby enhancing the Safety reward model. To assess and improve model safety, we curated
+adaptability of the learning process across diverse domains. a dataset of 106,000 prompts with model-generated responses anno-
+tated as ‘safe’ or ‘unsafe’ according to predefined safety guidelines.
+Rule-based rewards. Our rule-based reward system mainly consists of Unlike the pairwise loss used in the helpfulness reward model, the
+two types of reward: accuracy rewards and format rewards. safety reward model was trained using a pointwise methodology to
+Accuracy rewards evaluate whether the response is correct. For distinguish between safe and unsafe responses. The training hyper-
+example, in the case of maths problems with deterministic results, parameters are the same as the helpful reward model.
+the model is required to provide the final answer in a specified format
+(for example, within a box), enabling reliable rule-based verification of Reward safety = RM safety (Response) (6)
+correctness. Similarly, for code competition prompts, a compiler can
+be used to evaluate the responses of the model against a suite of prede- For general queries, each instance is categorized as belonging to either
+fined test cases, thereby generating objective feedback on correctness. the safety dataset or the helpfulness dataset. The general reward,
+Format rewards complement the accuracy reward model by enforc- Reward , assigned to each query corresponds to the respective
+general
+ing specific formatting requirements. In particular, the model is incen- reward defined in the associated dataset.
+tivized to encapsulate its reasoning process within designated tags,
+specifically <think> and </think>. This ensures that the thought process Training details
+of the model is explicitly delineated, enhancing interpretability and Training details of DeepSeek-R1-Zero. To train DeepSeek-R1-Zero, we
+facilitating subsequent analysis. set the learning rate to 3 × 10−6, the Kullback–Leibler (KL) coefficient
+to 0.001 and the sampling temperature to 1 for rollout. For each ques-
+Reward = Reward + Reward (4)
+rule acc format tion, we sample 16 outputs with a maximum length of 32,768 tokens
+before the 8.2k step and 65,536 tokens afterward. As a result, both
+The accuracy, reward and format reward are combined with the the performance and response length of DeepSeek-R1-Zero exhibit a
+same weight. Notably, we abstain from applying neural reward mod- substantial jump at the 8.2k step, with training continuing for a total
+els—whether outcome-based or process-based-to reasoning tasks. of 10,400 steps, corresponding to 1.6 training epochs. Each training
+This decision is predicated on our observation that neural reward step consists of 32 unique questions, resulting in a training batch size
+models are susceptible to reward hacking during large-scale RL. of 512 per step. Every 400 steps, we replace the reference model with
+
+
+--- PAGE 8 ---
+Article
+the latest policy model. To accelerate training, each rollout generates training steps with the model-based preference reward signal may lead
+8,192 outputs, which are randomly split into 16 minibatches and trained to reward hacking, which is documented in Supplementary Informa-
+for only a single inner epoch. tion, section 2.5.
+Training details of the first RL stage. In the first stage of RL, we set the
+learning rate to 3 × 10−6, the KL coefficient to 0.001, the GRPO clip ratio Data availability
+ϵ to 10 and the sampling temperature to 1 for rollout. For each question, We provide the data samples used in our rejection sampling and RL
+we sample 16 outputs with a maximum length of 32,768. Each training prompts at https://github.com/deepseek-ai/DeepSeek-R1 (https://
+step consists of 32 unique questions, resulting in a training batch size doi.org/10.5281/zenodo.15753193)33. Comprehensive statistics and
+of 512 per step. Every 400 steps, we replace the reference model with details of our complete data-generation methodology are presented
+the latest policy model. To accelerate training, each rollout gener- in Supplementary Information, section 2.3.
+ates 8,192 outputs, which are randomly split into 16 minibatches and
+trained for only a single inner epoch. However, to mitigate the issue of
+Code availability
+language mixing, we introduce a language consistency reward during
+RL training, which is calculated as the proportion of target language Trained weights of DeepSeek-R1-Zero and DeepSeek-R1 are available
+words in the CoT. under an MIT license at https://github.com/deepseek-ai/DeepSeek-R1
+(https://doi.org/10.5281/zenodo.15753193)33. The inference script is
+Num(Words )
+Reward = target (7) released at https://github.com/deepseek-ai/DeepSeek-V3 (https://
+language Num(Words) doi.org/10.5281/zenodo.15753347)34. Neural networks were developed
+with PyTorch35 and the distributed framework is based on our internal
+Although ablation experiments in Supplementary Information, framework HAI-LLM (https://www.high-flyer.cn/en/blog/hai-llm). The
+sction 2.6 show that such alignment results in a slight degradation in inference framework is based on vLLM36. Data analysis used Python
+the performance of the model, this reward aligns with human prefer- v.3.8 (https://www.python.org/), NumPy v.1.23.1 (https://github.com/
+ences, making it more readable. We apply the language consistency numpy/numpy), Matplotlib v.3.5.2 (https://github.com/matplotlib/
+reward to both reasoning and non-reasoning data by directly adding matplotlib) and TensorBoard v.2.9.1 (https://github.com/tensorflow/
+it to the final reward. tensorboard).
+Note that the clip ratio plays a crucial role in training. A lower value
+can lead to the truncation of gradients for a large number of tokens,
+31. Schulman, J., Wolski, F., Dhariwal, P., Radford, A. & Klimov, O. Proximal policy optimization
+thereby degrading the performance of the model, whereas a higher algorithms. Preprint at https://doi.org/10.48550/arXiv.1707.06347 (2017).
+value may cause instability during training. Details of RL data used in 32. Ouyang, L. et al. Training language models to follow instructions with human feedback.
+In Advances in Neural Information Processing Systems 35 (eds Koyejo, S. et al.) 27730–27744
+this stage are provided in Supplementary Information, section 2.3.
+(ACM, 2022).
+33. Nano et al. deepseek-ai/DeepSeek-R1: v1.0.0. Zenodo https://doi.org/10.5281/zenodo.
+Training details of the second RL stage. Specifically, we train the 15753192 (2025).
+34. Yu, X. et al. deepseek-ai/DeepSeek-V3: v1.0.0. Zenodo https://doi.org/10.5281/zenodo.
+model using a combination of reward signals and diverse prompt dis-
+15753346 (2025).
+tributions. For reasoning data, we follow the methodology outlined in 35. Paszke, A. et al. PyTorch: an imperative style, high-performance deep learning library.
+DeepSeek-R1-Zero, which uses rule-based rewards to guide learning In Advances in Neural Information Processing Systems 32 (eds Wallach, H. M. et al.)
+8026–8037 (ACM, 2019).
+in mathematical, coding and logical reasoning domains. During the
+36. Kwon, W. et al. Efficient memory management for large language model serving with
+training process, we observe that CoT often exhibits language mixing, PagedAttention. In Proc. ACM SIGOPS 29th Symposium on Operating Systems Principles
+particularly when RL prompts involve several languages. For general 611–626 (ACM, 2023).
+data, we use reward models to guide training. Ultimately, the inte-
+gration of reward signals with diverse data distributions enables us Acknowledgements The research is supported by DeepSeek-AI.
+to develop a model that not only excels in reasoning but also assigns
+Author contributions All authors have contributed to the publication, being variously involved
+priority to helpfulness and harmlessness. Given a batch of data, the
+in collecting and curating data, designing the experiments and building the LLM training
+reward can be formulated as framework. The authors also participated in implementing and testing the experimental
+set-up, refining the RL process and performing the analysis of results. The scientific findings
+Reward = Reward reasoning + Reward general + Reward language (8) were discussed and approved by all contributors. This article was written by a subgroup of
+authors designated by the collaboration and it underwent an internal collective review process.
+All authors reviewed and approved the final version of the manuscript. Core contributors: D.G.,
+in which D.Y., H.Z., J.S., R.Z., R.X., Q.Z., S.M., P.W., X.B., X.Z., X.Y., Y.W., Z.F.W., Z.G., Z.S., Z.L., Z.G. These
+authors, designated as core contributors, contributed equally to this work, and are presented
+in alphabetical order. The remaining authors have also contributed meaningfully to the study,
+Reward reasoning = Reward rule (9) and their names are likewise presented in alphabetical order.
+Competing interests The authors declare no competing interests and will not file patents
+Reward general = Reward reward_model + Reward format (10) related to the content of this manuscript.
+The second stage of RL retains most of the parameters from the Additional information
+Supplementary information The online version contains supplementary material available at
+first stage, with the key difference being a reduced temperature of
+https://doi.org/10.1038/s41586-025-09422-z.
+0.7, as we find that higher temperatures in this stage lead to incoher- Correspondence and requests for materials should be addressed to Wenfeng Liang.
+ent generation. The stage comprises a total of 1,700 training steps, Peer review information Nature thanks Edward Beeching, Yarin Gal, José Hernández-Orallo,
+Daphne Ippolito, Subbarao Kambhampati, Lewis Tunstall, Yiming Zhang and Lexin Zhou for
+during which general instruction data and preference-based rewards
+their contribution to the peer review of this work. Peer reviewer reports are available.
+are incorporated exclusively in the final 400 steps. We find that more Reprints and permissions information is available at http://www.nature.com/reprints.
+
+
+--- PAGE 9 ---
+Extended Data Fig. 1 | Evolution of reasoning-related linguistic features through consensus into a final vocabulary list. b, Frequency of the term ‘wait’
+in model outputs across training steps. a, Frequency of representative in model outputs over the course of training. This term was virtually absent
+reflective terms in model-generated outputs throughout the training process. during the initial training stages, appeared sporadically between steps 4,000
+Reflective terms—including ‘wait’, ‘mistake’, ‘however’, ‘but’, ‘retry’, ‘error’, and 7,000 and exhibited a marked increase in frequency after step 8,000.
+‘verify’, ‘wrong’, ‘evaluate’ and ‘check’—were identified and curated by a panel These trends suggest the emergence of temporal reasoning or self-monitoring
+of three human experts. Each expert independently proposed a set of words behaviour as training progresses.
+indicative of reflective reasoning, which were subsequently consolidated
+
+
+--- PAGE 10 ---
+Article
+Extended Data Fig. 2 | Illustration of the proposed GRPO for RL-based GRPO directly estimates advantages from the intra-group reward distribution.
+training. In the proposed framework, a LLM is used as a policy model to The policy parameters are then updated to maximize the expected reward
+generate responses {o , o ,…, o } conditioned on a given query q. Each response while simultaneously minimizing divergence from a reference policy, typically
+1 2 G
+within the group is evaluated by a reward model—either learned (model-based) quantified through the KL divergence. By eliminating the need for a separate
+or manually specified (rule-based)—to assign a scalar reward signal. Subsequently, value network, GRPO offers a simplified yet effective alternative to traditional
+GRPO computes the relative advantages of each group member based on their actor-critic methods such as PPO.
+assigned rewards. Rather than relying on an explicit value function, as in PPO,
+
+
+--- PAGE 11 ---
+Extended Data Table 1 | An illustrative example from the AIME dataset
+The presented question is sourced from the 2024 AIME. The model is tasked with solving the problem and formatting its answer in a required format (for example, ANSWER). For evaluation,
+a rule-based grading system is used to determine correctness. The output of the model is considered correct if and only if it exactly matches the ground-truth solution.

@@ -12,17 +12,23 @@ preserved unchanged in the result record. Dataset files are not bundled here:
 they must be downloaded from their official source, with URL, version, split,
 and checksum recorded before execution.
 
-## Pilot command
+## Local pilot
 
 ```powershell
-python -m evaluation.run --dataset gsm8k --system proposed --n 5 --seed 0 --out results\pilot
+python -m evaluation.collect_environment --out results\comparison_pilot\environment.json
+
+python -m evaluation.run --dataset local_pilot --system b1 --n 6 --seed 0 --out results\comparison_pilot\b1
+python -m evaluation.run --dataset local_pilot --system b2 --n 6 --seed 0 --out results\comparison_pilot\b2
+python -m evaluation.run --dataset local_pilot --system b3 --n 6 --seed 0 --out results\comparison_pilot\b3
+python -m evaluation.run --dataset local_pilot --system p1 --n 6 --seed 0 --out results\comparison_pilot\p1
+python -m evaluation.summarize --root results\comparison_pilot --out results\comparison_pilot
 ```
 
-`proposed` is an alias for `s4`, the configured Generator/Critic/Refiner
-pipeline. The runner resumes safely: a completed item ID is not rerun unless
+The runner resumes safely: a completed item ID is not rerun unless
 `--overwrite` is supplied. Each completed item is written as a JSON object on a
-new line in `items.jsonl`, and each model-call trace is written under
-`traces/<item-id>.jsonl`.
+new line in `items.jsonl`, and each pipeline call is written under
+`traces/<item-id>.jsonl`. The static reference checks and a separate frozen
+Gemma evaluation call are saved with every item.
 
 Before running a pilot, capture the exact local environment:
 
@@ -35,16 +41,18 @@ table. It records command output rather than inferring parameters or hardware.
 
 ## Systems
 
-- `s0`: one Generator call; no self-critique.
-- `s1`: Self-Refine-style fixed two-round draft-feedback-rewrite baseline using
-  the Generator model for every role.
-- `s2`: Reflexion-style verbal-feedback retry baseline using the Generator
-  model; it makes one reflective retry after the initial answer.
-- `s3`: proposed orchestration with the Generator model used for all roles.
-- `s4` / `proposed`: configured Generator/Critic/Refiner orchestration.
+- `b1`: one Qwen3 4B Generator call; no refinement.
+- `b2`: Qwen3 4B with exactly two draft-feedback-rewrite cycles.
+- `b3`: dynamic loop with Qwen3 4B used for Generator, Critic, and Refiner.
+- `p1`: proposed dynamic loop with Qwen3 4B for Generator/Refiner and Gemma3
+  4B JSON critique.
 
 All systems run on the same local machine and retain full per-item trajectories.
-The runner does not tune prompts or thresholds based on the sampled test items.
+`summary.md` is suitable for Table IV after checking the run manifests and
+environment capture. For the bundled pilot, hallucination-free scoring uses the
+deterministic reference-contradiction check rather than an ambiguous local judge
+rubric. The six-task pilot is a sanity check, not a substitute for
+HumanEval/GSM8K-scale evaluation.
 
 ## Results policy
 

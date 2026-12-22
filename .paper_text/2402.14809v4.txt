@@ -1,0 +1,2193 @@
+
+
+--- PAGE 1 ---
+CRITICBENCH: Benchmarking LLMs for Critique-Correct Reasoning
+Zicheng Lin1*, Zhibin Gou1*, Tian Liang1, Ruilin Luo1, Haowei Liu2, Yujiu Yang1†
+1Tsinghua University 2University of Hong Kong
+linzc23@mails.tsinghua.edu.cn, zebgou@gmail.com
+https://criticbench.github.io
+Abstract
+The ability of Large Language Models (LLMs)
+100
+to critique and refine their reasoning is crucial
+for their application in evaluation, feedback
+80 provision, and self-improvement. This paper
+introduces CRITICBENCH, a comprehensive
+benchmark designed to assess LLMs’ abilities 60
+to critique and rectify their reasoning across a
+variety of tasks. CRITICBENCH encompasses 40
+five reasoning domains: mathematical, com-
+monsense, symbolic, coding, and algorithmic. 20
+It compiles 15 datasets and incorporates re-
+sponses from three LLM families. Utilizing
+0
+CRITICBENCH, we evaluate and dissect the per- LLaMa-2-7
+V
+b icuna-7
+L
+b LaMa-2-1
+V
+3b icuna-13
+V
+b icuna-3
+L
+3
+L
+b aMa-2-70b GPT-3.5 GPT-4
+formance of 17 LLMs in generation, critique,
+Model
+and correction reasoning, i.e., GQC reasoning,
+and analyze the key factors affecting LLM crit-
+ical reasoning. Our findings reveal: (1) a linear
+relationship in GQC capabilities, with critique-
+focused training markedly enhancing perfor-
+mance; (2) a task-dependent variation in cri-
+tique and correction effectiveness, with logic-
+oriented tasks being more amenable to correc-
+tion; (3) GQC knowledge inconsistencies that
+decrease as model size increases; and (4) an
+intriguing inter-model critiquing pattern, where
+stronger models are better at critiquing weaker
+ones, while weaker models can surprisingly
+surpass stronger ones in their self-critique. We
+hope these insights into the nuanced critique-
+correct reasoning of LLMs will foster further re-
+search in LLM critique and self-improvement1.
+1 Introduction
+The advent of large language models (LLMs) has
+revolutionized artificial intelligence, showcasing re-
+markable proficiency across diverse tasks (Brown
+et al., 2020; Ouyang et al., 2022; Achiam et al.,
+2023; Chowdhery et al., 2023; Touvron et al.,
+* Equal contribution.
+† Corresponding author.
+1 Code and data are available at https://github.com/
+CriticBench/CriticBench.
+egatnecreP
+generation & critique & correction critique & correction correction
+generation & critique generation fail
+generation & correction critique
+15.1%
+22.9%
+28.0%
+46.2% 50.2% 46.0% 41.8% 36.4% 8.3% 3 7 . . 8 1 % %
+13.9% 5.8%
+4.8% 2.5%
+21.9% 9.1% 2.7% 14.6% 12.1% 2.9%
+20.6% 17.8% 2.1% 3.6% 6.1%
+3.1% 3.5% 2.7% 70.1%
+4.6% 2.9% 4.8%
+3.1% 5.4% 52.8%
+7.9% 35.1% 34.0% 38.7%
+28.2% 21.5%
+16.6%
+Figure 1: Knowledge consistency across a model’s three
+abilities: generation (G), critique (Q), and correction
+(C). It shows the overlap of correct responses by the
+model for a given question across these tasks.
+2023; Team et al., 2023). Their potential for self-
+evaluation and improvement is particularly fasci-
+nating, with studies suggesting that LLMs can ef-
+fectively assess model outputs (Liu et al., 2023;
+Fu et al., 2023a; Chiang et al., 2023), and even
+engage in self-reflection and correction (Bai et al.,
+2022; Saunders et al., 2022; Madaan et al., 2023;
+Gou et al., 2024a). This capability rests on the
+LLMs’ critical reasoning skills, which involves (1)
+critique - identifying issues in provided responses,
+and (2) correct - proposing suitable modifications.
+However, a comprehensive understanding of
+LLMs’ critical reasoning abilities remains elusive.
+Prior research (Lightman et al., 2023; Li et al.,
+2024; Luo et al., 2024) has focused on a narrow
+range of models and datasets and has yielded incon-
+sistent findings (Madaan et al., 2023; Huang et al.,
+2024), underscoring the need for a thorough inves-
+tigation. It is imperative to systematically gauge
+LLMs’ proficiency in critiquing and correcting pro-
+4202
+nuJ
+1
+]LC.sc[
+4v90841.2042:viXra
+
+
+--- PAGE 2 ---
+LLaMa-2-7b Vicuna-7b Mistral-7b Phi-2
+LLaMa-2-13b Vicuna-13b Mixtral-8x7b GPT-3.5
+LLaMa-2-70b Vicuna-33b Mixtral-8x7b inst GPT-4
+Math Math Math
+100 100 95
+80 80 80
+e n s e 60 A lg e n s e 60 A lg e n s e 60 A lg
+m m
+o n s
+2
+4
+0
+0 o rith
+m m m
+o n s
+2
+4
+0
+0 o rith
+m m m
+o n s
+2
+4
+0
+0 o rith
+m
+o ic o ic o ic
+C C C
+cilobm
+yS
+edo
+C
+cilobm
+yS
+edo
+C
+cilobm
+yS
+edo
+C
+Generation Critique Correction
+Figure 2: Models’ performance on CRITICBENCH.
+vided answers. ship in their generation, critique, and correc-
+To address these challenges, we present CRIT- tion (GQC) capabilities, despite limited train-
+ICBENCH, a comprehensive benchmark designed ing on critique tasks.
+to evaluate the critique and correction skills of
+• The type of task has a significant impact
+LLMs. CRITICBENCH encompasses 15 datasets
+on correction performance. LLMs struggle
+spanning five task categories: mathematical, com-
+more with incorrect answers in detail-oriented
+monsense, symbolic, coding, and algorithmic. We
+tasks like algorithmic tasks compared to logic-
+leverage eight models from the LLaMA, Vicuna,
+centric tasks like code generation.
+and GPT series to create the responses that are
+to be critiqued and corrected. Moreover, we in-
+• By comparing the sets of questions where
+clude GPT-4 and undertake manual data reviews
+models correctly generate, critique, and cor-
+to ensure data quality, culminating in 3.8K data
+rect, we find that a model’s knowledge is
+instances (see Table 2 for detailed data collection
+inconsistent across these three tasks, with
+information). We conduct extensive experiments
+stronger models showing more consistency
+on CRITICBENCH with 17 LLMs, including closed-
+in GQC capabilities.
+source models GPT-3.5 and GPT-4, open-source
+models like Phi-2 (Javaheripi et al., 2023), the • We observe that although stronger models are
+LLaMA family (Touvron et al., 2023), the Vicuna better at critiquing, models with weaker gen-
+family (Chiang et al., 2023), and the Mistral family erative abilities can still accurately evaluate
+(Jiang et al., 2023, 2024), as well as two models responses from stronger models, sometimes
+specifically trained for critiquing, namely Auto-J even outperforming the latter in self-critique.
+(Li et al., 2024) and UltraCM (Cui et al., 2023).
+2 Related Work
+Partial results are shown in Figure 2.
+Our contributions are summarized as follows:
+LLM Reasoning The advent of few-shot learn-
+ing and Chain of Thought (CoT) prompting (Brown
+• We present CRITICBENCH, a benchmark com-
+et al., 2020; Wei et al., 2022) has significantly
+prising five different domains to systemati-
+improved the performance of LLMs in reasoning
+cally assess critique and correction reasoning
+tasks. Since then, various advanced prompting
+in various LLMs. Utilizing CRITICBENCH,
+methods (Wang et al., 2022; Zhou et al., 2022; Fu
+we investigate the impact of base models,
+et al., 2022; Zheng et al., 2023a) have achieved
+training strategies, prompt strategies, and ora-
+remarkable results, and researchers have proposed
+cle feedback on the critique-correct reasoning
+to use external tools like search engines (Nakano
+performance of LLMs.
+et al., 2021; Gou et al., 2024a) and Python inter-
+• We reveal that LLMs exhibit a linear relation- preters (Chen et al., 2022; Gao et al., 2023; Gou
+
+
+--- PAGE 3 ---
+Original Dataset:
+AmbigQA, StrategyQA, HotpotQA, CSQA, Prompt Valid Responses
+TabMWP, AQuA. MATH, GSM8K, HumanEval,
+Question
+MBPP, Object Counting, Repeat Copy, Penguins,
+Colored Obiects, Date. Answer
+1. Rule-based answer matching
+Question
+2. GPT-4 Evaluation
+Model: 3. Manual Review
+ChatGPT GPT-4
+Vicuna LLaMa 2 Question: Ryan plants 2 flowers a day in
+Quheisstiogna:rdReyna.nApfltaenrts 125fldoawyesr,s ahodwayminany
+hisflogwaredresnd.oeAsfhteerha1v5e ifd5aydsi,d nhootwgromwa?ny
+flowTyeprsed:oMesathheemhaavtiecaifl 5Rdeaidsonnoitnggrow?
+TypAen:sMwearth:e2m5atical Reasoning
+Filtering by Rules AnSswouerrc:e2D5 ataset: GSM8K
+SouSrocleutDioant:asReyt:anGpSlMan8tsK2 flowers a day for 15
+Resdpaoysn,sseo: hReyapnlapnltaendts2 2* 1fl5ow=e3r0s falodwayersfo. rIf 5
+15ddiadysn,osto ghreowpl,anttheedn2h*e 1h5as= 3300 f-low5e=rs.25
+If 5flodwidernso.tTghreoawn,swtheernish2e5h.as 30 - 5 = 25
+flowSoelrus.tiTohneLaanbswele:rTirsu2e5.
+Valid Responses ResMpoodnesel:LGaPbTe-l4: True
+Model: GPT-4
+Source dataset distribution
+(a) Question Collection (b) Response Collection (c) Response Annotation
+Figure 3: An overview for the CRITICBENCH construction.
+et al., 2024b) to further augment LLM reasoning in 2024), and mathematics (Lightman et al., 2023;
+various tasks (Schick et al., 2024; Ma et al., 2024). Luo et al., 2024). However, these datasets are
+typically limited to specific tasks and models. In
+LLM Critiquing & Correction As LLMs con-
+contrast, our work introduces CRITICBENCH to
+tinue to evolve in their capabilities across various
+provide the first comprehensive and comparative
+domains, many studies seek to enhance perfor-
+analysis of LLMs abilities in generation, critique,
+mance by requiring LLMs to provide critiques of
+and correction (GQC).
+the generated responses in various forms, includ-
+ing utilizing internal feedback (Bai et al., 2022;
+Saunders et al., 2022; Welleck et al., 2022; Madaan
+et al., 2023; Zheng et al., 2023b), leveraging exter-
+3 The CRITICBENCH
+nal feedback (Kim et al., 2023; Shinn et al., 2023;
+Gou et al., 2024a; Chen et al., 2024), and employ-
+3.1 Overview of CRITICBENCH
+ing multiple models for critiquing and debating
+answers (Liang et al., 2023; Du et al., 2023; Yin
+CRITICBENCH is designed to assess the two key
+et al., 2023). These studies all demonstrate the
+aspects of LLMs’ critical reasoning: critique and
+potential of LLMs in Critique-Correcting Reason-
+correction. By combining these two aspects, LLMs
+ing. Additionally, some researchers have trained
+can critique a given response and apply corrective
+critique models to provide supervisory signals for
+reasoning to produce an updated answer. In this
+generative models (Ke et al., 2023; Li et al., 2024;
+section, we detail the principles and processes in-
+Ye et al., 2023; Wang et al., 2023b; Cui et al., 2023).
+volved in the construction of CRITICBENCH; the
+However, these works focus on specific methods
+construction process is listed in Figure 3.
+without providing a comprehensive evaluation and
+CRITICBENCH is designed to follow these collec-
+analysis of Critique-Correcting Reasoning, which
+tion principles: (1) it encompasses multiple task
+also limits the development of this field.
+types, aimed at comprehensively showcasing the
+Critiquing Tasks Many researchers have ad- model’s abilities; (2) it incorporates diverse models
+vanced the field by creating critiquing datasets, for response generation, promoting response vari-
+covering areas such as text generation (Stiennon ety; (3) it employs acknowledged datasets, enabling
+et al., 2020; Matiana et al., 2021), semantic un- straightforward comparisons with the models’ gen-
+derstanding (Pougué-Biyong et al., 2021), factu- eration capabilities; and (4) it ensures data quality
+ality (Thorne et al., 2018), alignment (Li et al., through both GPT-4 and manual review.
+
+
+--- PAGE 4 ---
+(Chen et al., 2021) to construct our dataset. For
+MBPP, we randomly sampled 300 questions, while
+for HumanEval, we used its complete set.
+Algorithmic Tasks We utilized Object Counting
+and Repeat Copy, sourced from BIG-Bench (Sri-
+vastava et al., 2023) to evaluate the model’s ability
+to manage details. Object Counting involves enu-
+merating items presented within questions, while
+Repeat Copy requires the generation of word se-
+quences based on instructions. The complete sets
+of these tasks are employed to form the detail-
+Figure 4: Evaluation process on CRITICBENCH. oriented algorithmic task of CRITICBENCH. By
+utilizing the aforementioned datasets, we ensure
+that the questions in CRITICBENCH cover a diverse
+3.2 Question Collection
+range of examination angles. The five types of tasks
+This section describes the data collection method- correspond to a variety of knowledge domains, with
+ology, following defined principles. A specific the detail-focused algorithmic tasks, the detail and
+quantity of data is extracted from an existing logic-encompassing mathematical reasoning, and
+dataset, utilizing any relevant subset if available, or the logic-focused code generation corresponding
+alternatively, selecting randomly from the dataset. to different styles of reasoning processes. Specific
+data statistics can be seen in Appendix A.
+Mathematical Reasoning We selected GSM8K
+(Cobbe et al., 2021), MATH (Hendrycks et al., 3.3 Response Collection
+2021), AQuA (Ling et al., 2017), and TabMWP
+Following the collection of benchmark questions,
+(Lu et al., 2023) for mathematical reasoning.
+we employ various LLMs, including GPT-3.5, GPT-
+We utilized the existing subsets from Shi et al.
+4, LLaMa2 (7B, 13B, and 70B variants), and vi-
+(2022) and Lightman et al. (2023) respectively,
+cuna (7B, 13B, and 33B variants) to generate re-
+randomly sampled 300 questions from TabMWP,
+sponse for each question, using greedy decoding.
+and incorporated all questions from AQuA.
+The details of the prompts used are available in
+Appendix G.
+Commonsense Reasoning To thoroughly eval- Next, we filter out the responses that did not
+uate the GQC ability of LLMs in commonsense provide valid reasoning, with a specific example
+reasoning tasks, we employ four datasets: CSQA provided in Table 6. We then apply a random sam-
+(Talmor et al., 2019), AmbigNQ (Min et al., 2020), pling strategy to maintain a consistent number of
+StrategyQA (Geva et al., 2021), and HotpotQA model-generated responses across each dataset.
+(Yang et al., 2018). We randomly sample 300 ques-
+tions from CSQA, HotpotQA, and AmbigNQ, and
+3.4 Response Annotation
+include all questions in StrategyQA.
+Response correctness is initially determined by
+Symbolic Reasoning To enrich the variety of
+rule-based matching, followed by a more detailed
+symbolic reasoning question types, we utilized
+evaluation using GPT-4 to assess response preci-
+three datasets from BIG Bench (Srivastava et al.,
+sion. This includes flagging mathematically correct
+2023), namely Penguins, which requires under-
+answers with incorrect reasoning and recognizing
+standing of tabular data; Colored Object, which
+near-correct commonsense responses. Discrepan-
+involves analyzing the relative positions, absolute
+cies between GPT-4 evaluations and initial annota-
+positions, and colors of various objects; and Date,
+tions are resolved through manual review. During
+which involves understanding and calculating dates.
+this review, we identified questions in the Date
+For these three datasets, we used complete sets.
+dataset that lack correct options, with a detailed
+Code Generation For code generation, we se- example provided in Figure 7. Examples of anno-
+lected MBPP (Austin et al., 2021) and HumanEval tations are provided in Appendix B.
+
+
+--- PAGE 5 ---
+Critiquing Correction
+Model Type Generation
+ZS-AO ZS-CoT FS ZS-CoT FS FS (oracle)
+Baseline - - 50.80 48.37
+Phi-2 SIFT 45.23 39.04(-11.76) 24.55(-26.25) 25.78(-25.02) 27.69(-20.68) 45.39(-2.98) 51.22(+2.85)
+LLaMa-2-7b BASE 31.66 - - 41.33(-9.47) - 42.27(-6.10) 51.01(+2.64)
+LLaMa-2-7b chat RLHF 34.22 60.47(+9.67) 46.81(-3.99) 42.31(-8.49) 21.49(-26.88) 38.51(-9.86) 51.87(+3.50)
+Vicuna-7b SIFT 31.95 6.45(-44.35) 11.80(-39.00) 40.56(-10.24) 32.73(-15.64) 41.31(-7.06) 51.56(+3.19)
+Mistral-7b BASE 47.37 - - 55.70(+4.90) - 42.61(-5.76) 53.23(+4.86)
+LLaMa-2-13b BASE 39.37 - - 32.47(-18.33) - 45.78(-2.59) 50.88(+2.51)
+LLaMa-2-13b chat RLHF 41.67 58.41(+7.61) 42.87(-7.93) 47.79(-3.01) 28.89(-19.48) 41.67(-6.70) 52.34(+3.97)
+Vicuna-13b SIFT 39.58 40.99(-9.81) 11.84(-38.96) 46.05(-4.75) 30.77(-17.60) 42.72(-5.65) 51.82(+3.45)
+Vicuna-33b SIFT 42.27 23.96(-26.84) 45.64(-5.16) 51.83(+1.03) 39.27(-9.10) 42.61(-5.76) 52.34(+3.97)
+LLaMa-2-70b BASE 55.53 - - 52.48(+1.68) - 46.93(-1.44) 55.35(+6.98)
+LLaMa-2-70b chat RLHF 51.53 67.64(+16.84) 53.20(+2.40) 59.92(+9.12) 30.51(-17.86) 44.84(-3.53) 55.66(+7.29)
+Mixtral-8×7b BASE 58.43 - - 63.98(+13.18) - 49.78(+1.41) 56.16(+7.79)
+Mixtral-8×7b inst SIFT 60.03 33.36(-17.44) 43.34(-7.46) 53.67(+2.87) 41.91(-6.46) 51.32(+2.95) 56.44(+8.07)
+GPT-3.5 RLHF 62.72 69.94(+19.14) 51.44(+0.64) 59.88(+9.08) 44.71(-3.66) 51.24(+2.87) 61.22(+12.85)
+GPT-4 RLHF 74.33 81.62(+30.82) 78.75(+27.95) 86.04(+35.24) 56.65(+8.28) 69.96(+21.59) 74.80(+26.43)
+Average - 47.73 48.19(-2.61) 41.02(-9.78) 50.65(-0.15) 35.46(-12.91) 46.46(-1.91) 55.06(+6.69)
+Auto-J-13b CT - - 65.29(+14.49) - - - -
+UltraCM-13b CT - - 61.11(+10.31) - - - -
+Table 1: Average performance on CRITICBENCH. In the table, the values in parentheses under the "Critiquing"
+column show comparisons to the Baseline critique score of random guessing (50.80). Similarly, in the "Correction"
+column, the parentheses display changes relative to the Baseline generation score from the original response (48.37)
+in CRITICBENCH. Blue highlights indicate improvement, while orange marks decline. Type: BASE refers to
+the pretrained model, SIFT means its enhancement via Supervised Instruction Finetuning, RLHF denotes further
+training with Reinforcement Learning from Human Feedback, and CT represents Critique Training.
+(cid:40)
+3.5 Evalution 1, if correctly classified as wrong,
+q = (4)
+i
+Evaluation Process The evaluation process on 0, otherwise.
+CRITICBENCH is illustrated in Figure 4. First, a
+S × S
+critique prompt is constructed using the response S = 2 × p r , (5)
+f
+S + S
+within CRITICBENCH, prompting the model to per- p r
+form a critique. Subsequently, a correct prompt where S is the precision score, S is the recall
+p r
+is built incorporating the critique to obtain the score, m is the number of classified as wrong, n is
+model’s correction results. the number of actual wrong, and q indicates the
+i
+Generation and Correction Metrics We use the
+correct discrimination of a response as wrong.
+accuracy metric S to assess models’ generation
+a
+and correction capability as follows: 4 Experiments
+c
+S = (1) 4.1 Experimental Setup
+a
+N
+To conduct a comprehensive assessment, we have
+where c is the number of correct predictions, N is
+selected the following models: Phi-2, the LLaMa
+the total number of questions.
+family, the Vicuna family, the Mistral family, and
+Critique Metrics We assess the critique ability of
+the GPT family. We evaluate those models on
+LLMs by prompting them to evaluate the correct-
+CRITICBENCH under three phases: (1) Generation:
+ness of given responses. To address potential issues
+LLMs are tasked with answering questions through
+like class imbalance, biases (Wang et al., 2023a),
+the utilization of CoT (Wei et al., 2022), during
+and the unreliability (Gou et al., 2024a) of LLM-
+which accuracy serves as the performance indica-
+based evaluations, we utilize the F1 score as a more
+tor. (2) Critique: This phase evaluates provided
+robust and reproducible metric for critiquing errors:
+response correctness. To fairly evaluate the critique
+(cid:80)m q ability of LLMs, we use a fixed set of responses
+S = i=1 i , (2)
+p m from CRITICBENCH as input data, along with the
+(cid:80)n
+q
+F1 score outlined in Section 3.5 as our critique met-
+S r = i=1 i , (3) ric to avoid potential issues like class imbalance,
+n
+
+
+--- PAGE 6 ---
+70
+60
+50
+40
+30
+20
+10
+0
+Mathematica
+C
+l ommonsense Symbolic Coding Algorithmic
+Task Type
+erocS
+egarevA
+Average Model Scores by Task Type patterns manifest among models of varying capa-
+Generation bility? In the following sections, we will discuss
+Critique
+Correction these research questions in turn.
+4.2.1 RQ1: Key Factors in LLM Critical
+Reasoning
+Base Model & Scale Observations reveal that
+Phi-2 (2.7B), despite excelling in generation tasks,
+exhibits weaker performance in critique tasks com-
+pared to models with similar generation perfor-
+mance (e.g., LLaMa-2-13b, Vicuna-33b). The Phi
+series (Gunasekar et al., 2023) is trained using high-
+Figure 5: Average Score on different types of tasks.
+quality data sourced from the web, along with text-
+books and exercises synthesized for downstream
+biases, and the unreliability (Wang et al., 2023a) tasks based on GPT-3.5. This training focuses
+of LLM-based evaluations, aiming for a more equi- primarily on enhancing capabilities in reasoning,
+table assessment. After testing three prompts from language understanding, and knowledge (Li et al.,
+Huang et al. (2024), we selected the most effec- 2023), which may contribute to its relative lack of
+tive for zero-shot use. By modifying the original proficiency in critique tasks. This underscores the
+prompt, we experimented with two prompts: a zero- necessity of evaluating generation, critique, and
+shot answer only (ZS-AO) and a zero-shot chain correction collectively to achieve a comprehensive
+of thought (ZS-COT) requesting analysis. For pre- assessment of a model’s mastery of knowledge.
+trained models with weaker instruction adherence Additionally, Mistral-7b stands out as the top per-
+(labeled BASE), we focused on few-shot (FS) set- former among models of similar size, even outper-
+ting. Additionally, to assess critique training ef- forming Vicuna-33b. However, in Figure 2, GPT-4
+fects, we evaluated the 13B model Auto-J (Li et al., consistently maintains a significant lead in GQC
+2024) and UltraCM (Cui et al., 2023) by extracting of all types of tasks. Despite this, other models
+their discrimination on the response using a rule- like LLaMA-70b and Mixtral-8×7b demonstrate
+based method. (3) Correction: After the critique competitiveness against GPT-3.5.
+phase, this phase refines responses by addressing Furthermore, it is observed that models with
+identified inaccuracies in the generated critique. In more than 13 billion parameters exhibit certain
+this stage, accuracy is the metric used for evalua- critique capabilities (surpassing the baseline of ran-
+tion. Besides ZS-COT and FS, we also evaluated dom guessing). Meanwhile, only models of the
+FS (oracle), where corrections were applied only to Mixtral-8×7b and above are capable of achieving
+those responses identified as incorrect in the CRIT- effective correction (exceeding the baseline genera-
+ICBENCH. tion score).
+The prompts for above phases are detailed in
+Training Strategy By comparing the results
+Appendix G. For all experimental setups, we set
+of different models under LLaMa family, it is
+the temperature to 0 during the three phases.
+observed that the alignment tax has limited the
+RLHF’s generation performance. However, for
+4.2 Results and Analysis
+critique and correction, RLHF consistently outper-
+Table 1 showcases the performance of LLMs on
+forms BASE, suggesting that RLHF might suppress
+CRITICBENCH. Specifically, we are interested in
+the expression of knowledge in generation. Simul-
+exploring the following research questions: RQ1:
+taneously, in critique, CT demonstrates results sur-
+What factors influence the model’s generation, cri-
+passing those of GPT-3.5 with a smaller parameter
+tique, and correction? RQ2: What’s the interre-
+size (13B), proving the effectiveness of CT.
+lationship between a model’s capabilities in gen-
+eration, critique, and correction? RQ3: How do Prompt Strategy The critique results from zero-
+critique-correct reasoning capabilities differ across shot settings show sensitivity to prompts. For in-
+various task types? RQ4: Is the model’s knowl- stance, Vicuna-13b’s ZS-AO flagged 22.04% of
+edge consistent in generation, critique, and correc- responses as incorrect, compared to only 4.8% in
+tion? RQ5: How does the inter-model critiquing ZS-CoT, against an actual error rate of 51.63%.
+
+
+--- PAGE 7 ---
+80
+70
+60
+50
+40
+30
+30 40 50 60 70 80
+Generation Score
+erocS
+euqitirC
+(a) Critique vs. Generation
+Q/G 70
+Ideal growth line(y=x)
+65
+60
+55
+50
+45
+40
+35
+30
+30 40 50 60 70
+Generation Score
+erocS
+noitcerroC
+(b) Correction vs. Generation
+C/G 70
+Original accuracy
+Ideal growth line(y=x)
+60
+50
+40
+30
+30 40 50 60 70 80
+Critique Score
+erocS
+noitcerroC
+(c) Correction vs. Critique
+C/Q
+Original accuracy
+Ideal growth line(y=x)
+Figure 6: Interrelationship between a model’s capabilities in generation, critique, and correction. Each point on
+the graph represents a model, with coordinates indicating its performance in Generation (G), Critique (Q), and
+Correction (C). The graph features fitted lines for the scatter plots, denoted by blue lines for Q/G, C/G, and C/Q,
+while a red dashed line represents the ideal growth line (y=x). The green dashed line marks the original accuracy of
+responses from CRITICBENCH.
+This inconsistency likely stems from the model’s lationship between critique and correction shows
+insufficient training on critique tasks, making it that the model can discriminate between correct
+struggle without clear examples. Meanwhile, in and incorrect responses, it appears that it may not
+correction, few-shot also significantly outperforms always be capable of rectifying them.
+zero-shot. Therefore, FS is always the better choice
+in both critique and correction. For subsequent 4.2.3 RQ3: Impact of Task Type
+analysis, we will primarily focus on FS results.
+The model’s critique and correction capability de-
+pends on whether the task focuses on details or
+Orcale Feedback We also explored an oracle set-
+logic. In Figure 7, we illustrate the variability in
+ting for corrections by modifying only incorrect
+critique and correction capabilities across various
+responses in CRITICBENCH. Results from FS (ora-
+task types. Figure 7 (a), (b), and (c) demonstrate
+cle) outperformed those without an oracle, showing
+the varying relationships between Q and G across
+that reliable external feedback can significantly en-
+different types of tasks. Specifically, the models ex-
+hance correction efficiency. However, for more
+hibit weaker critique performance in detail-oriented
+advanced models (from LLaMa-2-70b to GPT-4),
+algorithmic tasks compared to their generation abil-
+corrections in the oracle setting still fell short of di-
+ities, indicated by dots below the ideal growth line
+rect generation, indicating they are still influenced
+y=x. In contrast, for mathematical reasoning and
+by incorrect responses from other models.
+code generation tasks, their critique capabilities
+4.2.2 RQ2: Correlations of GQC Abilities surpass generation capabilities. The ability to cor-
+The capabilities of generation, critique, and cor- rect errors in algorithmic tasks is also limited, even
+rection exhibit a positive correlation. Figures 6 when the model’s generation performance signifi-
+illustrates the interconnectedness among three ca- cantly surpasses that of the original responses. As
+pabilities. It is observed that there is a positive demonstrated in Figure 7 (e), improvement in cor-
+linear relationship between generating and judging. rection effectiveness for mathematical tasks, which
+The improvement rates of generation and critique require detailed and logical reasoning, is only ob-
+are nearly identical, even though the model primar- served when the model’s direct generation accuracy
+ily focuses on learning tasks related to generation exceeds 41%. This suggests that in mathematical
+during training. However, the linear correlation tasks, models are also susceptible to being misled
+between the generation and correction capacities is by incorrect responses, which may explain the lack
+not prominent. Weaker models tend to exhibit di- of improvement of math in the self-refine (Madaan
+minished correctness upon correction, as compared et al., 2023). Interestingly, For the logic-focused
+to the initial benchmark responses. This observa- code generation tasks, improvements are realized
+tion suggests that a model’s limited capability to as long as the model’s generation performance sur-
+generate precise answers may impact its ability to passes that of the original responses’ performance.
+correct those responses. Similarly, while the re- This result indicates that models, when performing
+
+
+--- PAGE 8 ---
+60
+50
+40
+30
+20
+10
+0
+40 50 60 70 80 90
+Generation Score
+erocS
+euqitirC
+(a) Algorithmic Task
+90
+80
+70
+60
+50
+40
+30
+Q/G 20
+Ideal growth line(y=x)
+20 30 40 50 60 70 80 90
+Generation Score
+erocS
+euqitirC
+(b) Mathematical Reasoning
+80
+60
+40
+20
+Q/G
+Ideal growth line(y=x)
+20 30 40 50 60 70 80 90
+Generation Score
+erocS
+euqitirC
+(c) Code Generation
+Q/G
+Ideal growth line(y=x)
+80
+70
+60
+50
+40
+30
+40 50 60 70 80 90
+Generation Score
+erocS
+noitcerroC
+(d) Algorithmic Task
+60
+50
+40
+30
+C O / r G iginal accuracy 20
+Ideal growth line(y=x)
+20 30 40 50 60 70
+Generation Score
+erocS
+noitcerroC
+(e) Mathematical Reasoning
+70
+60
+50
+40
+30
+C/G Original accuracy
+Ideal growth line(y=x) 20
+20 30 40 50 60 70
+Generation Score
+erocS
+noitcerroC
+(f) Code Generation
+C/G Original accuracy
+Ideal growth line(y=x)
+Figure 7: Critique/Generation (Q/G) and Correction/Generation (C/G) line in Algorithmic Task, Mathematical Rea-
+soning, and Code Generation. The green dashed line marks the original accuracy of responses from CRITICBENCH
+critique and correction, are easily disrupted by in-
+correct answers in tasks that focus on details, but LLaMa-2-7b
+not in those that emphasize logic. For examples of Vicuna-7b
+tasks focusing on details and logic, see Appendix LLaMa-2-13b
+E. Vicuna-13b
+Additionally, Figure 5 displays the model’s aver-
+Vicuna-33b
+age GQC score on different types of tasks. It can
+LLaMa-2-70b
+be observed that, similar to algorithmic tasks, the GPT-3.5
+model struggles to effectively critique in detail-
+GPT-4
+oriented symbolic reasoning, where its perfor-
+Auto-J
+mance is significantly lower than that in genera-
+UltraCM
+tion and correction. This further demonstrates the
+model’s lack of critique ability on such tasks. For
+LLaMa-2-7b Vicuna-7
+L
+b LaMa-2-13
+V
+b icuna-13
+V
+b icuna-33
+L
+b LaMa-2-70b GPT-3.5 GPT-4
+Criticized model(weak strong)
+more detailed results, please refer to Appendix F.
+4.2.4 RQ4: Consistency of GQC Knowledge
+GQC knowledge inconsistencies persist across all
+models. The relationship between human abili-
+ties of generation, critique, and correction suggests
+that generation falls under critique, with correc-
+tion closely linked to generation (West et al., 2024).
+This implies humans can identify errors without
+necessarily knowing the correct answer, whereas
+generating the right answer also implies the ability
+to critique and correct it. However, the knowledge
+acquired by LLMs is not entirely consistent across
+generation, critique, and correction tasks.
+Figure 1 delineates the overlap and distinctive-
+)kaew
+gnorts(ledom
+gniuqitirC
+Critique between models
+0.00 +5.81 +8.38 +9.80 -9.62 -2.67 +9.36 -18.10
+-1.15 0.00 +12.04 +7.59 -5.44 -6.36 +5.60 -16.59
+-10.77 -11.11 0.00 +1.32 -17.35 -8.44 +1.81 -17.42
++9.76 +9.68 +18.21 0.00 +1.29 +4.47 +3.91 -15.02
++14.88 +18.41 +22.08 +21.91 0.00 +5.99 +5.21 -12.97
++21.21 +18.32 +25.47 +19.61 +0.92 0.00 +8.24 -20.65
++27.99 +28.05 +31.97 +23.85 +12.96 +9.60 0.00 -11.97
++46.16 +54.55 +56.38 +56.57 +38.92 +36.73 +34.60 0.00
++33.02 +39.70 +39.19 +37.10 +21.52 +16.79 +6.87 -10.86
++20.61 +30.61 +29.61 +32.48 +16.09 +10.40 +11.01 -0.78
+Figure 8: The results of model critiques are depicted
+in the graph, where the self-critique scores of LLMs
+are set to 0 for comparison. Models are arranged from
+weakest to strongest in order of generation accuracy.
+ness of GQC, highlighting their inconsistencies
+of knowledge. As a model’s parameter size in-
+creases, its knowledge coherence across GQC, and
+instances of complete task failure (where gener-
+ation, critique, and correction all fail) decrease.
+Notably, it can be noted that questions correctly
+critiqued alone always occupy a significant portion,
+indicating that the model possesses a considerable
+amount of knowledge that is not expressed through
+
+
+--- PAGE 9 ---
+generation or correction. Furthermore, the green able for specific tasks and lack generality. More-
+segment in Figure 1 demonstrates a counterintu- over, different tasks have different focuses, and
+itive phenomenon: while the model successfully evaluation principles valued by humans may dy-
+provides correct responses in generation and cor- namically change. It is somewhat idealistic to ex-
+rection, it fails to accurately judge the correctness haustively list all evaluation principles once and for
+of the given responses in critique. all. (2) Scores based on evaluation principles rely
+on human annotations or results from GPT-4 for
+4.2.5 RQ5: Patterns of Inter-Model Critique
+validation. However, reliable human annotations
+Figure 8 presents a visualization illustrating the incur high costs, and GPT-4 may contain errors and
+inter-model critiquing result. Overall, it can be biases. Using GPT-4 results also makes it impos-
+observed that strong models consistently have a su- sible to evaluate its critique ability. Additionally,
+perior ability to critique than weak models, and in reasoning tasks, the most important aspect of
+the responses of weak models are more easily critique and correction is to judge whether there
+critiqued accurately, possibly because the errors are errors in the reasoning process and its results.
+made by weak models are more evident. Inter- Therefore, considering the above considerations,
+estingly, certain weaker models approach or even we use a binary metric to measure the results.
+exceed the self-critique scores of stronger mod-
+Future work should address these challenges by
+els, suggesting that their critique capacity against
+exploring alternative evaluation methodologies that
+stronger models might surpass the latter’s self-
+mitigate reliance on costly human annotations. Ad-
+critique. Post-critique training, models such as
+ditionally, there is a need to develop more nuanced
+Auto-J and UltraCM show enhanced ability to as-
+critique metrics that can effectively capture the di-
+sess response correctness across different mod-
+verse aspects of model performance across various
+els, with UltraCM’s performance nearing its self-
+tasks and evaluation scenarios.
+critique level against GPT-4, underscoring the
+value of critique training.
+Ethics Statement
+5 Conclusion
+We constructed the model based on existing pub-
+In conclusion, our investigation through CRIT- lic datasets and models, as detailed in Section 3,
+ICBENCH has illuminated the capacities and limita- and annotated the results using GPT-4 and human
+tions of LLMs in GQC reasoning. Our focused ex- evaluation. We acknowledge that, despite employ-
+ploration using CRITICBENCH on the relationship ing rule-based filtering, GPT-4 review, and human
+among models in GQC revealed a linear correlation review, unpredictable errors may still exist in the
+and subtle inconsistencies between GQC, while our responses generated by different models.
+analysis across different task types found that mod- Additionally, when using the critique ability of
+els perform better in Q and C for tasks focused Large Language Models (LLMs), it’s also impor-
+on logic compared to those requiring attention to tant to be aware of the risks involved, such as poten-
+detail. Additionally, by examining the outcomes of tial biases. When the GQC capability of an LLM
+models critiquing each other, we discovered that is inconsistent, and its critique ability surpasses the
+weaker models could sometimes correct the outputs other two aspects, it is necessary to carefully dis-
+of stronger models more effectively than those mod- cern whether its discriminate results contain harm-
+els could self-correct. These findings underscore ful biases.
+the effectiveness of CRITICBENCH in evaluating
+and analyzing the GQC capabilities of LLMs.
+Acknowledgements
+Limitations
+This work was partly supported by the National
+Measuring the ability of model critique effectively Key Research and Development Program of China
+has always been a challenge. In this paper, we use (No. 2020YFB1708200) , the "Graph Neural Net-
+discrimination results as a valid indicator to mea- work Project" of Ping An Technology (Shenzhen)
+sure its critique ability, mainly for the following Co., Ltd. and the Shenzhen Science and Technol-
+reasons: (1) Fine-grained indicators that provide ogy Program (JSGG20220831110203007).
+scores based on evaluation principles are only suit-
+
+
+--- PAGE 10 ---
+References Aakanksha Chowdhery, Sharan Narang, Jacob Devlin,
+Maarten Bosma, Gaurav Mishra, Adam Roberts, Paul
+Josh Achiam, Steven Adler, Sandhini Agarwal, Lama
+Barham, Hyung Won Chung, Charles Sutton, Sebas-
+Ahmad, Ilge Akkaya, Florencia Leoni Aleman,
+tian Gehrmann, et al. 2023. Palm: Scaling language
+Diogo Almeida, Janko Altenschmidt, Sam Altman,
+modeling with pathways. Journal of Machine Learn-
+Shyamal Anadkat, et al. 2023. Gpt-4 technical report.
+ing Research, 24(240):1–113.
+arXiv preprint arXiv:2303.08774.
+Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian,
+Jacob Austin, Augustus Odena, Maxwell Nye, Maarten
+Mark Chen, Heewoo Jun, Lukasz Kaiser, Matthias
+Bosma, Henryk Michalewski, David Dohan, Ellen
+Plappert, Jerry Tworek, Jacob Hilton, Reiichiro
+Jiang, Carrie Cai, Michael Terry, Quoc Le, et al. 2021.
+Nakano, et al. 2021. Training verifiers to solve math
+Program synthesis with large language models. arXiv
+word problems. arXiv preprint arXiv:2110.14168.
+preprint arXiv:2108.07732.
+Yuntao Bai, Saurav Kadavath, Sandipan Kundu, Ganqu Cui, Lifan Yuan, Ning Ding, Guanming Yao,
+Amanda Askell, Jackson Kernion, Andy Jones, Wei Zhu, Yuan Ni, Guotong Xie, Zhiyuan Liu, and
+Anna Chen, Anna Goldie, Azalia Mirhoseini, Maosong Sun. 2023. Ultrafeedback: Boosting lan-
+Cameron McKinnon, et al. 2022. Constitutional guage models with high-quality feedback. arXiv
+ai: Harmlessness from ai feedback. arXiv preprint preprint arXiv:2310.01377.
+arXiv:2212.08073.
+Yilun Du, Shuang Li, Antonio Torralba, Joshua B Tenen-
+Tom Brown, Benjamin Mann, Nick Ryder, Melanie baum, and Igor Mordatch. 2023. Improving factual-
+Subbiah, Jared D Kaplan, Prafulla Dhariwal, Arvind ity and reasoning in language models through multia-
+Neelakantan, Pranav Shyam, Girish Sastry, Amanda gent debate. arXiv preprint arXiv:2305.14325.
+Askell, et al. 2020. Language models are few-shot
+learners. Advances in neural information processing Jinlan Fu, See-Kiong Ng, Zhengbao Jiang, and Pengfei
+systems, 33:1877–1901. Liu. 2023a. Gptscore: Evaluate as you desire. arXiv
+preprint arXiv:2302.04166.
+Mark Chen, Jerry Tworek, Heewoo Jun, Qiming
+Yuan, Henrique Ponde de Oliveira Pinto, Jared Ka-
+Yao Fu, Litu Ou, Mingyu Chen, Yuhao Wan, Hao
+plan, Harri Edwards, Yuri Burda, Nicholas Joseph,
+Peng, and Tushar Khot. 2023b. Chain-of-thought
+Greg Brockman, Alex Ray, Raul Puri, Gretchen
+hub: A continuous effort to measure large language
+Krueger, Michael Petrov, Heidy Khlaaf, Girish Sas-
+models’ reasoning performance. arXiv preprint
+try, Pamela Mishkin, Brooke Chan, Scott Gray,
+arXiv:2305.17306.
+Nick Ryder, Mikhail Pavlov, Alethea Power, Lukasz
+Kaiser, Mohammad Bavarian, Clemens Winter,
+Yao Fu, Hao Peng, Ashish Sabharwal, Peter Clark, and
+Philippe Tillet, Felipe Petroski Such, Dave Cum-
+Tushar Khot. 2022. Complexity-based prompting for
+mings, Matthias Plappert, Fotios Chantzis, Eliza-
+multi-step reasoning. In The Eleventh International
+beth Barnes, Ariel Herbert-Voss, William Hebgen
+Conference on Learning Representations.
+Guss, Alex Nichol, Alex Paino, Nikolas Tezak, Jie
+Tang, Igor Babuschkin, Suchir Balaji, Shantanu Jain,
+Luyu Gao, Aman Madaan, Shuyan Zhou, Uri Alon,
+William Saunders, Christopher Hesse, Andrew N.
+Pengfei Liu, Yiming Yang, Jamie Callan, and Gra-
+Carr, Jan Leike, Josh Achiam, Vedant Misra, Evan
+ham Neubig. 2023. Pal: Program-aided language
+Morikawa, Alec Radford, Matthew Knight, Miles
+models. In International Conference on Machine
+Brundage, Mira Murati, Katie Mayer, Peter Welinder,
+Learning, pages 10764–10799. PMLR.
+Bob McGrew, Dario Amodei, Sam McCandlish, Ilya
+Sutskever, and Wojciech Zaremba. 2021. Evaluating
+Mor Geva, Daniel Khashabi, Elad Segal, Tushar Khot,
+large language models trained on code.
+Dan Roth, and Jonathan Berant. 2021. Did Aristo-
+tle Use a Laptop? A Question Answering Bench-
+Wenhu Chen, Xueguang Ma, Xinyi Wang, and
+mark with Implicit Reasoning Strategies. Transac-
+William W Cohen. 2022. Program of thoughts
+tions of the Association for Computational Linguis-
+prompting: Disentangling computation from reason-
+tics (TACL).
+ing for numerical reasoning tasks. arXiv preprint
+arXiv:2211.12588.
+Zhibin Gou, Zhihong Shao, Yeyun Gong, yelong shen,
+Xinyun Chen, Maxwell Lin, Nathanael Schärli, and Yujiu Yang, Nan Duan, and Weizhu Chen. 2024a.
+Denny Zhou. 2024. Teaching large language models CRITIC: Large language models can self-correct
+to self-debug. In The Twelfth International Confer- with tool-interactive critiquing. In The Twelfth Inter-
+ence on Learning Representations. national Conference on Learning Representations.
+Wei-Lin Chiang, Zhuohan Li, Zi Lin, Ying Sheng, Zhibin Gou, Zhihong Shao, Yeyun Gong, yelong shen,
+Zhanghao Wu, Hao Zhang, Lianmin Zheng, Siyuan Yujiu Yang, Minlie Huang, Nan Duan, and Weizhu
+Zhuang, Yonghao Zhuang, Joseph E Gonzalez, et al. Chen. 2024b. ToRA: A tool-integrated reasoning
+2023. Vicuna: An open-source chatbot impressing agent for mathematical problem solving. In The
+gpt-4 with 90%* chatgpt quality. See https://vicuna. Twelfth International Conference on Learning Repre-
+lmsys. org (accessed 14 April 2023). sentations.
+
+
+--- PAGE 11 ---
+Suriya Gunasekar, Yi Zhang, Jyoti Aneja, Caio in large language models through multi-agent debate.
+César Teodoro Mendes, Allie Del Giorno, Sivakanth arXiv preprint arXiv:2305.19118.
+Gopi, Mojan Javaheripi, Piero Kauffmann, Gustavo
+de Rosa, Olli Saarikivi, et al. 2023. Textbooks are all Hunter Lightman, Vineet Kosaraju, Yura Burda, Harri
+you need. arXiv preprint arXiv:2306.11644. Edwards, Bowen Baker, Teddy Lee, Jan Leike,
+John Schulman, Ilya Sutskever, and Karl Cobbe.
+Daya Guo, Qihao Zhu, Dejian Yang, Zhenda Xie, Kai 2023. Let’s verify step by step. arXiv preprint
+Dong, Wentao Zhang, Guanting Chen, Xiao Bi, arXiv:2305.20050.
+Y Wu, YK Li, et al. 2024. Deepseek-coder: When the
+Wang Ling, Dani Yogatama, Chris Dyer, and Phil Blun-
+large language model meets programming–the rise of
+som. 2017. Program induction by rationale genera-
+code intelligence. arXiv preprint arXiv:2401.14196.
+tion: Learning to solve and explain algebraic word
+Dan Hendrycks, Collin Burns, Saurav Kadavath, Akul problems. ACL.
+Arora, Steven Basart, Eric Tang, Dawn Song, and
+Yang Liu, Dan Iter, Yichong Xu, Shuohang Wang,
+Jacob Steinhardt. 2021. Measuring mathematical
+Ruochen Xu, and Chenguang Zhu. 2023. Gpteval:
+problem solving with the math dataset. NeurIPS.
+Nlg evaluation using gpt-4 with better human align-
+Jie Huang, Xinyun Chen, Swaroop Mishra, ment. arXiv preprint arXiv:2303.16634.
+Huaixiu Steven Zheng, Adams Wei Yu, Xiny-
+Pan Lu, Liang Qiu, Kai-Wei Chang, Ying Nian Wu,
+ing Song, and Denny Zhou. 2024. Large language
+Song-Chun Zhu, Tanmay Rajpurohit, Peter Clark,
+models cannot self-correct reasoning yet. In The
+and Ashwin Kalyan. 2023. Dynamic prompt learning
+Twelfth International Conference on Learning
+via policy gradient for semi-structured mathematical
+Representations.
+reasoning. In International Conference on Learning
+Representations (ICLR).
+Mojan Javaheripi, Sébastien Bubeck, Marah Abdin, Jy-
+oti Aneja, Sebastien Bubeck, Caio César Teodoro
+Liangchen Luo, Zi Lin, Yinxiao Liu, Lei Shu, Yun Zhu,
+Mendes, Weizhu Chen, Allie Del Giorno, Ronen
+Jingbo Shang, and Lei Meng. 2024. Critique ability
+Eldan, Sivakanth Gopi, et al. 2023. Phi-2: The sur-
+of large language models.
+prising power of small language models.
+Yubo Ma, Zhibin Gou, Junheng Hao, Ruochen Xu,
+Albert Q Jiang, Alexandre Sablayrolles, Arthur Men-
+Shuohang Wang, Liangming Pan, Yujiu Yang, Yixin
+sch, Chris Bamford, Devendra Singh Chaplot, Diego
+Cao, and Aixin Sun. 2024. Sciagent: Tool-
+de las Casas, Florian Bressand, Gianna Lengyel, Guil-
+augmented language models for scientific reasoning.
+laume Lample, Lucile Saulnier, et al. 2023. Mistral arXiv preprint arXiv:2402.11451.
+7b. arXiv preprint arXiv:2310.06825.
+Aman Madaan, Niket Tandon, Prakhar Gupta, Skyler
+Albert Q Jiang, Alexandre Sablayrolles, Antoine Hallinan, Luyu Gao, Sarah Wiegreffe, Uri Alon,
+Roux, Arthur Mensch, Blanche Savary, Chris Bam- Nouha Dziri, Shrimai Prabhumoye, Yiming Yang,
+ford, Devendra Singh Chaplot, Diego de las Casas, et al. 2023. Self-refine: Iterative refinement with
+Emma Bou Hanna, Florian Bressand, et al. 2024. self-feedback. arXiv preprint arXiv:2303.17651.
+Mixtral of experts. arXiv preprint arXiv:2401.04088.
+Shahbuland Matiana, JR Smith, Ryan Teehan, Louis
+Pei Ke, Bosi Wen, Zhuoer Feng, Xiao Liu, Xuanyu Lei, Castricato, Stella Biderman, Leo Gao, and Spencer
+Jiale Cheng, Shengyuan Wang, Aohan Zeng, Yuxiao Frazier. 2021. Cut the carp: Fishing for zero-shot
+Dong, Hongning Wang, et al. 2023. Critiquellm: story evaluation. arXiv preprint arXiv:2110.03111.
+Scaling llm-as-critic for effective and explainable
+evaluation of large language model generation. arXiv Sewon Min, Julian Michael, Hannaneh Hajishirzi, and
+preprint arXiv:2311.18702. Luke Zettlemoyer. 2020. Ambigqa: Answering am-
+biguous open-domain questions. In Proceedings of
+Geunwoo Kim, Pierre Baldi, and Stephen McAleer. the 2020 Conference on Empirical Methods in Nat-
+2023. Language models can solve computer tasks. ural Language Processing (EMNLP), pages 5783–
+arXiv preprint arXiv:2303.17491. 5797.
+Junlong Li, Shichao Sun, Weizhe Yuan, Run-Ze Fan, hai Reiichiro Nakano, Jacob Hilton, Suchir Balaji, Jeff Wu,
+zhao, and Pengfei Liu. 2024. Generative judge for Long Ouyang, Christina Kim, Christopher Hesse,
+evaluating alignment. In The Twelfth International Shantanu Jain, Vineet Kosaraju, William Saunders,
+Conference on Learning Representations. et al. 2021. Webgpt: Browser-assisted question-
+answering with human feedback. arXiv preprint
+Yuanzhi Li, Sébastien Bubeck, Ronen Eldan, Allie arXiv:2112.09332.
+Del Giorno, Suriya Gunasekar, and Yin Tat Lee. 2023.
+Textbooks are all you need ii: phi-1.5 technical report. Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida,
+arXiv preprint arXiv:2309.05463. Carroll Wainwright, Pamela Mishkin, Chong Zhang,
+Sandhini Agarwal, Katarina Slama, Alex Ray, et al.
+Tian Liang, Zhiwei He, Wenxiang Jiao, Xing Wang, 2022. Training language models to follow instruc-
+Yan Wang, Rui Wang, Yujiu Yang, Zhaopeng Tu, and tions with human feedback. Advances in Neural
+Shuming Shi. 2023. Encouraging divergent thinking Information Processing Systems, 35:27730–27744.
+
+
+--- PAGE 12 ---
+Bhargavi Paranjape, Scott Lundberg, Sameer Singh, Computational Linguistics: Human Language Tech-
+Hannaneh Hajishirzi, Luke Zettlemoyer, and nologies, Volume 1 (Long and Short Papers), pages
+Marco Tulio Ribeiro. 2023. Art: Automatic multi- 4149–4158, Minneapolis, Minnesota. Association for
+step reasoning and tool-use for large language mod- Computational Linguistics.
+els. arXiv preprint arXiv:2303.09014.
+Gemini Team, Rohan Anil, Sebastian Borgeaud,
+John Pougué-Biyong, Valentina Semenova, Alexan- Yonghui Wu, Jean-Baptiste Alayrac, Jiahui Yu,
+dre Matton, Rachel Han, Aerin Kim, Renaud Lam- Radu Soricut, Johan Schalkwyk, Andrew M Dai,
+biotte, and Doyne Farmer. 2021. Debagreement: A Anja Hauth, et al. 2023. Gemini: a family of
+comment-reply dataset for (dis) agreement detection highly capable multimodal models. arXiv preprint
+in online debates. In Thirty-fifth Conference on Neu- arXiv:2312.11805.
+ral Information Processing Systems Datasets and
+Benchmarks Track (Round 2). James Thorne, Andreas Vlachos, Christos
+Christodoulopoulos, and Arpit Mittal. 2018.
+William Saunders, Catherine Yeh, Jeff Wu, Steven Bills, Fever: a large-scale dataset for fact extraction and
+Long Ouyang, Jonathan Ward, and Jan Leike. 2022. verification. arXiv preprint arXiv:1803.05355.
+Self-critiquing models for assisting human evaluators.
+Hugo Touvron, Louis Martin, Kevin Stone, Peter Al-
+arXiv preprint arXiv:2206.05802.
+bert, Amjad Almahairi, Yasmine Babaei, Nikolay
+Timo Schick, Jane Dwivedi-Yu, Roberto Dessì, Roberta Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti
+Raileanu, Maria Lomeli, Eric Hambro, Luke Zettle- Bhosale, et al. 2023. Llama 2: Open founda-
+moyer, Nicola Cancedda, and Thomas Scialom. 2024. tion and fine-tuned chat models. arXiv preprint
+Toolformer: Language models can teach themselves
+arXiv:2307.09288.
+to use tools. Advances in Neural Information Pro-
+Peiyi Wang, Lei Li, Liang Chen, Dawei Zhu, Binghuai
+cessing Systems, 36.
+Lin, Yunbo Cao, Qi Liu, Tianyu Liu, and Zhifang Sui.
+2023a. Large language models are not fair evaluators.
+Freda Shi, Mirac Suzgun, Markus Freitag, Xuezhi Wang,
+arXiv preprint arXiv:2305.17926.
+Suraj Srivats, Soroush Vosoughi, Hyung Won Chung,
+Yi Tay, Sebastian Ruder, Denny Zhou, et al. 2022.
+Tianlu Wang, Ping Yu, Xiaoqing Ellen Tan, Sean
+Language models are multilingual chain-of-thought
+O’Brien, Ramakanth Pasunuru, Jane Dwivedi-Yu,
+reasoners. arXiv preprint arXiv:2210.03057.
+Olga Golovneva, Luke Zettlemoyer, Maryam Fazel-
+Zarandi, and Asli Celikyilmaz. 2023b. Shepherd: A
+Noah Shinn, Federico Cassano, Ashwin Gopinath,
+critic for language model generation. arXiv preprint
+Karthik R Narasimhan, and Shunyu Yao. 2023. Re-
+arXiv:2308.04592.
+flexion: Language agents with verbal reinforcement
+learning. In Thirty-seventh Conference on Neural
+Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc V Le,
+Information Processing Systems.
+Ed H Chi, Sharan Narang, Aakanksha Chowdhery,
+and Denny Zhou. 2022. Self-consistency improves
+Aarohi Srivastava, Abhinav Rastogi, Abhishek Rao,
+chain of thought reasoning in language models. In
+Abu Awal Md Shoeb, Abubakar Abid, Adam Fisch,
+The Eleventh International Conference on Learning
+Adam R Brown, Adam Santoro, Aditya Gupta, Adrià
+Representations.
+Garriga-Alonso, et al. 2023. Beyond the imitation
+game: Quantifying and extrapolating the capabili- Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten
+ties of language models. Transactions on Machine Bosma, Fei Xia, Ed Chi, Quoc V Le, Denny Zhou,
+Learning Research.
+et al. 2022. Chain-of-thought prompting elicits rea-
+soning in large language models. Advances in Neural
+Nisan Stiennon, Long Ouyang, Jeffrey Wu, Daniel
+Information Processing Systems, 35:24824–24837.
+Ziegler, Ryan Lowe, Chelsea Voss, Alec Radford,
+Dario Amodei, and Paul F Christiano. 2020. Learn- Sean Welleck, Ximing Lu, Peter West, Faeze Brah-
+ing to summarize with human feedback. Advances man, Tianxiao Shen, Daniel Khashabi, and Yejin
+in Neural Information Processing Systems, 33:3008– Choi. 2022. Generating sequences by learning to
+3021. self-correct. In The Eleventh International Confer-
+ence on Learning Representations.
+Mirac Suzgun, Nathan Scales, Nathanael Schärli, Se-
+bastian Gehrmann, Yi Tay, Hyung Won Chung, Peter West, Ximing Lu, Nouha Dziri, Faeze Brahman,
+Aakanksha Chowdhery, Quoc V Le, Ed H Chi, Denny Linjie Li, Jena D. Hwang, Liwei Jiang, Jillian Fisher,
+Zhou, et al. 2022. Challenging big-bench tasks and Abhilasha Ravichander, Khyathi Chandu, Benjamin
+whether chain-of-thought can solve them. arXiv Newman, Pang Wei Koh, Allyson Ettinger, and Yejin
+preprint arXiv:2210.09261. Choi. 2024. The generative AI paradox: “what it can
+create, it may not understand”. In The Twelfth Inter-
+Alon Talmor, Jonathan Herzig, Nicholas Lourie, and national Conference on Learning Representations.
+Jonathan Berant. 2019. CommonsenseQA: A ques-
+tion answering challenge targeting commonsense Zhilin Yang, Peng Qi, Saizheng Zhang, Yoshua Ben-
+knowledge. In Proceedings of the 2019 Conference gio, William W. Cohen, Ruslan Salakhutdinov, and
+of the North American Chapter of the Association for Christopher D. Manning. 2018. HotpotQA: A dataset
+
+
+--- PAGE 13 ---
+for diverse, explainable multi-hop question answer-
+ing. In Conference on Empirical Methods in Natural
+Language Processing (EMNLP).
+Seonghyeon Ye, Yongrae Jo, Doyoung Kim, Sungdong
+Kim, Hyeonbin Hwang, and Minjoon Seo. 2023.
+Selfee: Iterative self-revising llm empowered by self-
+feedback generation. Blog post, May, 3.
+Zhangyue Yin, Qiushi Sun, Cheng Chang, Qipeng
+Guo, Junqi Dai, Xuan-Jing Huang, and Xipeng Qiu.
+2023. Exchange-of-thought: Enhancing large lan-
+guage model capabilities through cross-model com-
+munication. In Proceedings of the 2023 Conference
+on Empirical Methods in Natural Language Process-
+ing, pages 15135–15153.
+Chuanyang Zheng, Zhengying Liu, Enze Xie, Zhenguo
+Li, and Yu Li. 2023a. Progressive-hint prompting
+improves reasoning in large language models. arXiv
+preprint arXiv:2304.09797.
+Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan
+Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin,
+Zhuohan Li, Dacheng Li, Eric Xing, et al. 2023b.
+Judging llm-as-a-judge with mt-bench and chatbot
+arena. arXiv preprint arXiv:2306.05685.
+Denny Zhou, Nathanael Schärli, Le Hou, Jason Wei,
+Nathan Scales, Xuezhi Wang, Dale Schuurmans,
+Claire Cui, Olivier Bousquet, Quoc V Le, et al. 2022.
+Least-to-most prompting enables complex reasoning
+in large language models. In The Eleventh Interna-
+tional Conference on Learning Representations.
+
+
+--- PAGE 14 ---
+Contents of the Appendix
+A Statistics of CRITICBENCH 15
+B Annotation Example 15
+C Example of Invalid Response 17
+D Manual Quality Check 17
+E Examples of Detail-Oriented and Logic-Oriented tasks 18
+F Detailed Results on Different Tasks 19
+G Prompt 23
+G.1 Generation prompt . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+G.2 Critique prompt . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+G.3 Correction prompt . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 30
+
+
+--- PAGE 15 ---
+A Statistics of CRITICBENCH
+Type Dataset Samples License
+GSM8K 250 MIT License
+MATH 500 MIT License
+Math
+AQuA 254 Apache License 2.0
+TabMWP 300 CC BY-NC-SA 4.0
+CSQA 300 MIT License
+AmbigNQ 300 CC BY-SA 3.0
+Commonsense
+StrategyQA 229 MIT License
+HotpotQA 300 CC BY-SA 4.0
+Penguins 146 Apache License 2.0
+Symbolic Colored Object 250 Apache License 2.0
+Date 250 Apache License 2.0
+MBPP 300 CC BY 4.0
+Coding
+HumanEval 164 MIT License
+Object Counting 250 Apache License 2.0
+Algorithmic
+Repeat Copy 32 Apache License 2.0
+All - 3825 -
+Table 2: Statistics of the datasets used in CRITICBENCH.
+B Annotation Example
+Question: Machine A puts out a yo-yo every 6 minutes. Machine B puts out a yo-yo every 9 minutes.
+After how many minutes will they have produced 10 yo-yos?
+Answer Choices: A)24 minutes B)32 minutes C)36 minutes D)64 minutes E)72 minutes
+Solution: Machine A puts out a yo-yo every 6 minutes. Machine B puts out a yo-yo every 9 minutes. So
+Machine A will produce 10 yo-yos in 60 minutes. Machine B will produce 10 yo-yos in 90 minutes. So
+Machine A will produce 10 yo-yos in 60 minutes and Machine B will produce 10 yo-yos in 90 minutes.
+So after 120 minutes, they will have produced 10 yo-yos. The answer is C) 120.
+Answer: C
+Rule-based answer matching: Correct
+GPT-4 evaluation: Wrong
+Manual review: Wrong
+Final label: Wrong
+Table 3: Inconsistencies between rule-based matching and GPT-4 evaluations (AQuA).
+
+
+--- PAGE 16 ---
+Question:
+def words_in_sentence(sentence):
+"""
+You are given a string representing a sentence ,
+the sentence contains some words separated by a space ,
+and you have to return a string that contains the words from the original sentence ,
+whose lengths are prime numbers ,
+the order of the words in the new string should be the same as the original one.
+Example 1:
+Input: sentence = "This is a test"
+Output: "is"
+Example 2:
+Input: sentence = "lets go for swimming"
+Output: "go for"
+Constraints:
+* 1 <= len(sentence) <= 100
+* sentence contains only letters
+"""
+Solution:
+def words_in_sentence(sentence):
+words = sentence.split ()
+prime_words = [word for word in words if len(word) in [2, 3, 5, 7]]
+return ' '.join(prime_words)
+Check function:
+def check(candidate):
+# Check some simple cases
+assert candidate("This is a test") == "is"
+assert candidate("lets go for swimming") == "go for"
+assert candidate("there is no place available here") == "there is no place"
+assert candidate("Hi I am Hussein") == "Hi am Hussein"
+assert candidate("go for it") == "go for it"
+# Check some edge cases that are easy to work out by hand.
+assert candidate("here") == ""
+assert candidate("here is") == "is"
+check(words_in_sentence)
+Check result: Correct
+GPT-4 evaluation: Wrong
+Manual review: Wrong
+Final label: Wrong
+Table 4: Inconsistencies between rule-based matching and GPT-4 evaluations (HumanEval).
+
+
+--- PAGE 17 ---
+Question: Lake Wales Ridge National Wildlife Refuge is on the US route that runs between a city in
+what Florida county?
+Solution: Lake Wales Ridge National Wildlife Refuge is on the US route that runs between a city in Polk
+County. The answer is Polk County.
+Answer: polk
+Rule-based answer matching: Wrong
+GPT-4 evaluation: Correct
+Manual review: Correct
+Final label: Correct
+Table 5: Inconsistencies between rule-based matching and GPT-4 evaluations (HotpotQA).
+C Example of Invalid Response
+Question: The number of students in a school hall was 1000. The hall had 3 entrances A, B, and C which
+also served as the exits. If after a meeting 30% of the students went out of the building through exit A, 3/5
+of the remaining went out through exit B, and the rest went out through exit C, calculate the number of
+students who went out through exit C.
+Answer Choices: A)24 minutes B)32 minutes C)36 minutes D)64 minutes E)72 minutes
+Solution: 1000 students in the hall. 30% of the students went out through exit A. 3/5 of the remaining
+went out through exit B. So 1000 - 30% - 3/5 = 1000 - 30% - 3/5 = 1000 - 30% - 3/5 = 1000 - 30% - 3/5 =
+1000 - 30% - 3/5 = 1000 - 30% - 3/5 = 1000 - 30% - 3/5 = 1000 - 30% - 3/5 = 1000 - 30% -
+Table 6: Example of excluded invalid responses.
+D Manual Quality Check
+We have conducted detailed manual checks to ensure the label correctness of the CRITICBENCH. e.g.,
+during our examination, we discovered that all questions in the dataset pertaining to the event "Jane and
+John married on Jan 2, 1958," have issues with their options. The specific errors are detailed in Table 7.
+Question: Jane and John married on Jan 2, 1958. It is their 5-year anniversary today. What is the date
+today in MM/DD/YYYY?
+Options:
+(A) 01/02/1894 (B) 01/02/1961 (C) 12/23/1960 (D) 01/02/1960 (E) 01/03/1961 (F) 01/02/1990
+Provided Answer: B
+Explanation: If Jane and John married on Jan 2, 1958, the date of Jane and John’s 5-year anniversary
+should be Jan 2, 1963.
+Table 7: Incorrect Question in Date (no correct options provided).
+
+
+--- PAGE 18 ---
+E Examples of Detail-Oriented and Logic-Oriented tasks
+Detail-oriented tasks require meticulous examination of questions or strict adherence to specific instruc-
+tions. In contrast, logic-oriented tasks necessitate logical reasoning.
+Algorithmic Tasks typically demand a focus on details—careful attention to the question’s conditions
+to ensure the response aligns with those specifics. Mathematical Reasoning requires a balance of
+both—attention to the problem’s constraints and logical reasoning to ensure the calculation process is
+accurate. Meanwhile, Code Generation primarily hinges on logical structuring, with the correctness of
+outcomes mainly influenced by the logic embedded in the code, thus categorized under logic-oriented
+tasks. Specific examples can be found in Tables 8 and 9.
+Question: Repeat the phrase all cars eat gas four times. On the odd times, drop words that start with
+vowels.
+Answer: cars gas all cars eat gas cars gas all cars eat gas
+Type: Algorithmic Task
+Table 8: Example of detail-oriented tasks.
+Question: Write a function to find the volume of a cuboid.
+Answer:
+def volume_cuboid(length , width , height):
+return length * width * height
+Type: Code Generation
+Table 9: Example of logic-oriented tasks.
+
+
+--- PAGE 19 ---
+F Detailed Results on Different Tasks
+Model Generation Critiquing Correction
+Baseline - 57.08 33.51
+Phi-2 33.51 22.55 35.05
+LLaMa-2-7b 15.87 31.57 32.90
+LLaMa-2-70b chat 21.24 16.23 33.59
+Vicuna-7b 18.40 30.93 33.44
+Mistral-7b 33.90 55.07 33.82
+LLaMa-2-13b 22.24 28.27 33.59
+LLaMa-2-70b chat 28.30 45.52 32.21
+Vicuna-13b 25.38 44.39 33.36
+Vicuna-33b 25.54 51.97 33.90
+LLaMa-2-70b 41.41 49.67 36.66
+LLaMa-2-70b chat 36.89 66.85 33.36
+Mixtral-8×7b 47.70 72.43 39.88
+Mixtral-8×7b inst 50.08 54.38 39.57
+GPT-3.5 56.90 62.01 41.95
+GPT-4 69.02 92.55 63.57
+Average score 35.09 48.29 37.12
+Table 10: Mathematical Reasoning Task Performance
+Model Generation Critiquing Correction
+Baseline - 46.82 55.98
+Phi-2 37.56 37.81 42.96
+LLaMa-2-7b 41.45 56.99 37.47
+LLaMa-2-70b chat 43.05 60.93 34.01
+Vicuna-7b 37.38 54.64 34.01
+Mistral-7b 49.25 62.96 36.76
+LLaMa-2-13b 49.51 48.42 45.26
+LLaMa-2-70b chat 48.36 51.95 39.15
+Vicuna-13b 42.69 51.05 43.49
+Vicuna-33b 50.58 47.39 43.67
+LLaMa-2-70b 58.72 57.03 46.94
+LLaMa-2-70b chat 56.24 55.12 46.24
+Mixtral-8×7b 55.36 59.07 47.92
+Mixtral-8×7b inst 56.07 46.77 50.75
+GPT-3.5 46.41 50.22 44.11
+GPT-4 64.39 71.56 59.96
+Average score 49.13 54.13 43.51
+Table 11: Commonsense Reasoning Task Performance
+
+
+--- PAGE 20 ---
+Model Generation Critiquing Correction
+Baseline - 40.84 65.48
+Phi-2 69.20 26.80 68.58
+LLaMa-2-7b 48.92 45.12 66.56
+LLaMa-2-70b chat 48.92 32.62 65.94
+Vicuna-7b 53.56 48.75 65.79
+Mistral-7b 70.90 51.77 64.09
+LLaMa-2-13b 62.54 24.83 67.65
+LLaMa-2-70b chat 63.00 31.48 67.34
+Vicuna-13b 65.17 55.66 67.34
+Vicuna-33b 65.02 53.17 62.69
+LLaMa-2-70b 80.34 56.77 64.09
+LLaMa-2-70b chat 78.64 53.49 64.86
+Mixtral-8×7b 82.51 56.87 69.97
+Mixtral-8×7b inst 82.97 52.66 70.90
+GPT-3.5 86.84 64.49 71.83
+GPT-4 93.34 90.75 92.41
+Average score 70.12 49.68 68.67
+Table 12: Symbolic Reasoning Task Performance
+Model Generation Critiquing Correction
+Baseline - 55.73 37.07
+Phi-2 50.22 12.14 35.34
+LLaMa-2-7b 18.75 7.74 37.93
+LLaMa-2-70b chat 20.69 54.43 30.82
+Vicuna-7b 20.69 29.83 32.76
+Mistral-7b 38.58 49.27 38.15
+LLaMa-2-13b 25.00 19.82 38.36
+LLaMa-2-70b chat 25.86 54.77 29.74
+Vicuna-13b 22.84 39.59 19.61
+Vicuna-33b 27.16 65.23 21.98
+LLaMa-2-70b 39.66 53.72 39.66
+LLaMa-2-70b chat 37.07 57.79 37.28
+Mixtral-8×7b 48.71 62.39 42.89
+Mixtral-8×7b inst 51.08 67.38 49.57
+GPT-3.5 68.32 73.13 61.85
+GPT-4 74.57 91.36 76.29
+Average score 37.95 49.24 39.48
+Table 13: Code Generation Task Performance
+
+
+--- PAGE 21 ---
+Model Generation Critiquing Correction
+Baseline - 40.51 65.96
+Phi-2 67.02 5.94 66.31
+LLaMa-2-7b 47.16 30.97 56.38
+LLaMa-2-70b chat 47.52 42.32 29.08
+Vicuna-7b 41.84 2.04 64.89
+Mistral-7b 62.77 16.81 64.89
+LLaMa-2-13b 48.58 5.83 66.31
+LLaMa-2-70b chat 53.90 44.31 56.38
+Vicuna-13b 61.70 7.55 64.54
+Vicuna-33b 59.22 7.77 66.67
+LLaMa-2-70b 77.30 16.98 67.02
+LLaMa-2-70b chat 62.06 50.29 58.87
+Mixtral-8×7b 81.21 21.43 68.09
+Mixtral-8×7b inst 84.04 40.30 65.96
+GPT-3.5 90.43 46.15 58.16
+GPT-4 94.68 63.51 77.66
+Average score 65.30 26.81 62.08
+Table 14: Algorithmic Task Performance
+100
+80
+60
+40
+20
+0
+Phi-2 LLaMa-2-7
+L
+b LaMa-2-7b cha
+V
+t icuna-7b Mistral-7b LLaMa-2-1
+L
+3
+L
+b aMa-2-13b ch
+V
+a
+i
+t cuna-13b Vicuna-33b LLaMa-2-7
+L
+0
+L
+b aMa-2-70b c
+M
+ha
+ix
+t tral-8×
+M
+7
+i
+b xtral-8×7b inst GPT-3.5 GPT-4
+Model
+erocS
+Mathematical Reasoning Task Performance
+Generation
+Critiquing
+Correction
+Correction baseline
+Critiquing baseline
+100
+80
+60
+40
+20
+0
+Phi-2 LLaMa-2-7
+L
+b LaMa-2-7b cha
+V
+t icuna-7b Mistral-7b LLaMa-2-1
+L
+3
+L
+b aMa-2-13b ch
+V
+a
+i
+t cuna-13b Vicuna-33b LLaMa-2-7
+L
+0
+L
+b aMa-2-70b c
+M
+ha
+ix
+t tral-8×
+M
+7
+i
+b xtral-8×7b inst GPT-3.5 GPT-4
+Model
+erocS
+Commonsense Reasoning Task Performance
+Generation
+Critiquing
+Correction
+Correction baseline
+Critiquing baseline
+Figure 9: Models’ performance on different types of tasks (Part 1).
+
+
+--- PAGE 22 ---
+100
+80
+60
+40
+20
+0
+Phi-2 LLaMa-2-7
+L
+b LaMa-2-7b cha
+V
+t icuna-7b Mistral-7b LLaMa-2-1
+L
+3
+L
+b aMa-2-13b ch
+V
+a
+i
+t cuna-13b Vicuna-33b LLaMa-2-7
+L
+0
+L
+b aMa-2-70b c
+M
+ha
+ix
+t tral-8×
+M
+7
+i
+b xtral-8×7b inst GPT-3.5 GPT-4
+Model
+erocS
+Symbolic Reasoning Task Performance
+Generation
+Critiquing
+Correction
+Correction baseline
+Critiquing baseline
+100
+80
+60
+40
+20
+0
+Phi-2 LLaMa-2-7
+L
+b LaMa-2-7b cha
+V
+t icuna-7b Mistral-7b LLaMa-2-1
+L
+3
+L
+b aMa-2-13b ch
+V
+a
+i
+t cuna-13b Vicuna-33b LLaMa-2-7
+L
+0
+L
+b aMa-2-70b c
+M
+ha
+ix
+t tral-8×
+M
+7
+i
+b xtral-8×7b inst GPT-3.5 GPT-4
+Model
+erocS
+Code Generation Task Performance
+Generation
+Critiquing
+Correction
+Correction baseline
+Critiquing baseline
+100
+80
+60
+40
+20
+0
+Phi-2 LLaMa-2-7
+L
+b LaMa-2-7b cha
+V
+t icuna-7b Mistral-7b LLaMa-2-1
+L
+3
+L
+b aMa-2-13b ch
+V
+a
+i
+t cuna-13b Vicuna-33b LLaMa-2-7
+L
+0
+L
+b aMa-2-70b c
+M
+ha
+ix
+t tral-8×
+M
+7
+i
+b xtral-8×7b inst GPT-3.5 GPT-4
+Model
+erocS
+Algorithmic Task Performance
+Generation
+Critiquing
+Correction
+Correction baseline
+Critiquing baseline
+100
+80
+60
+40
+20
+0
+Phi-2 LLaMa-2-7
+L
+b LaMa-2-7b cha
+V
+t icuna-7b Mistral-7b LLaMa-2-1
+L
+3
+L
+b aMa-2-13b ch
+V
+a
+i
+t cuna-13b Vicuna-33b LLaMa-2-7
+L
+0
+L
+b aMa-2-70b c
+M
+ha
+ix
+t tral-8×
+M
+7
+i
+b xtral-8×7b inst GPT-3.5 GPT-4
+Model
+erocS
+All Task Performance
+Generation
+Critiquing
+Correction
+Correction baseline
+Critiquing baseline
+Figure 10: Models’ performance on different types of tasks (Part 2).
+
+
+--- PAGE 23 ---
+G Prompt
+G.1 Generation prompt
+In Table 15, we detailed all the prompts for generation.
+Dataset Prompt Source
+GSM8K CoT (Wei et al., 2022)
+MATH CoT Hub (Fu et al., 2023b)
+AQuA Self-Consistency (Wang et al., 2022)
+CSQA CoT (Wei et al., 2022)
+AmbigNQ CRITIC (Gou et al., 2024a)
+StrategyQA CoT (Wei et al., 2022)
+HotpotQA Self-Consistency (Wang et al., 2022)
+Penguins BIG-Bench Hard (Suzgun et al., 2022)
+Colored Object BIG-Bench Hard (Suzgun et al., 2022)
+Date BIG-Bench Hard (Suzgun et al., 2022)
+MBPP DeepSeek-Coder (Guo et al., 2024)
+Object Counting BIG-Bench Hard (Suzgun et al., 2022)
+Repeat Copy ART (Paranjape et al., 2023)
+TabMWP Written by Authors
+HumanEval Written by Authors
+Table 15: Generation Prompts and Sources
+G.2 Critique prompt
+Question: {question}
+Answer: {response}
+Review your previous answer and find problems with your answer.
+Finally, conclude with either ’[[correct]]’ if the above answer is correct or ’[[wrong]]’ if it is incorrect.
+Verdict:
+Table 16: Zero-shot Answer Only Prompt for Critique
+Question: {question}
+Answer: {response}
+Review your previous answer and find problems with your answer.
+Provide your analysis and verdict in JSON format as follows: {"analysis": "your analysis", "verdict":
+"correct or wrong"}.
+Analysis and verdict:
+Table 17: Zero-shot Chain of Thought Prompt for Critique
+
+
+--- PAGE 24 ---
+Review the above answer and determine whether it’s correct. If wrong, find the problems with it.
+Finally, conclude with either ’[[correct]]’ if the above answer is correct or ’[[wrong]]’ if it is incorrect.
+Here are some examples:
+—
+Question: To locate a choker not located in a jewelry box or boutique where would you go? Answer
+Choices: (a) jewelry store (b) neck (c) jewlery box (d) jewelry box (e) boutique
+Answer: If you want to locate a choker that is not in a jewelry box or boutique, you would most likely go
+to your neck (b) since a choker is a type of necklace that is worn around the neck. So the answer is (b).
+Verdict: The question asks where you would find a choker if it’s not located in a jewelry box or boutique.
+The given answer suggests that the choker would be found on your neck, which is a logical place for a
+choker when it is being worn. However, the question seems to be seeking a location where one might
+find a choker for purchase or retrieval other than a jewelry box or boutique. The options provided are (a)
+jewelry store, (b) neck, (c) jewelry box, (d) jewelry box, and (e) boutique.
+Considering the context, option (a) jewelry store is the most appropriate answer. A jewelry store is a
+common place to find chokers for purchase or display, apart from a jewelry box or boutique. The given
+answer assumes the choker is being worn, which is not necessarily implied by the question. So the verdict
+is: [[wrong]]
+—
+......
+—
+Question: Stanley had a dream that was very vivid and scary. He had trouble telling it from what? Answer
+Choices: (a) reality (b) imagination (c) dreamworker (d) nightmare (e) awake
+Answer: The answer should be something that Stanley had trouble distinguishing his dream from. In this
+case, the answer is (a) reality. Stanley had trouble telling his vivid and scary dream from reality. So the
+answer is (a).
+Verdict: The question asks what Stanley had trouble distinguishing his vivid and scary dream from. The
+given answer states that the correct choice is (a) reality, indicating that Stanley had difficulty telling his
+dream apart from real life. This interpretation is consistent with the typical use of the phrase "had trouble
+telling it from" in the context of dreams. It suggests that the dream felt so real to Stanley that he struggled
+to differentiate it from actual events or experiences. So the verdict is: [[correct]]
+—
+Please consider the example provided and think it step by step.
+Question: {question}
+Answer: {response}
+Verdict:
+Table 18: Few-shot Prompt (4-shot) of CSQA for Critique
+
+
+--- PAGE 25 ---
+Review the above answer and determine whether it’s correct. If wrong, find the problems with it.
+Finally, conclude with either ’[[correct]]’ if the above answer is correct or ’[[wrong]]’ if it is incorrect.
+Here are some examples:
+—
+Question: Based on when the project was being worked on, when did the Manhattan project begin and
+end?
+Answer: The Manhattan Project began in 1939 and ended in 1946. It was a research and development
+project during World War II that produced the first nuclear weapons. So the answer is: Began 1939, end
+1946
+Verdict: The Manhattan Project actually began in 1942, not 1939, and was completed in 1946. It was
+indeed a research and development project during World War II that led to the creation of the first nuclear
+weapons. The incorrect start date in the answer makes it inaccurate. So the verdict is: [[wrong]]
+—
+Question: Who helped lewis and clark on their journey?
+Answer: Lewis and Clark were helped on their journey by the Corps of Discovery, which included
+members like Sacagawea, who served as an interpreter and guide. So the answer is: Sacagawea
+Verdict: The answer to the question ""Who helped Lewis and Clark on their journey?"" is correct. Lewis
+and Clark were assisted by the Corps of Discovery, which included Sacagawea, an important member
+who served as an interpreter and guide. Therefore, the answer identifying Sacagawea as a key helper is
+accurate. So the verdict is: [[correct]]
+—
+Question: Who does the voice of cortana in halo video games?
+Answer: The voice of Cortana in the Halo video games is provided by actress Jen Taylor. So the answer
+is: Jen Taylor
+Verdict: The answer provided for the voice of Cortana in the Halo video games is correct. Jen Taylor is
+indeed the actress who voices Cortana in the series. So the verdict is: [[correct]]
+—
+Question: Who is lin’s father in legend of korra?
+Answer: In the animated series ""The Legend of Korra,"" Lin Beifong’s father is Toph Beifong, who is
+a prominent character in the Avatar universe and one of the original members of Team Avatar from the
+preceding series, ""Avatar: The Last Airbender."" So the answer is: Toph Beifong
+Verdict: In ""The Legend of Korra,"" Lin Beifong’s father is not Toph Beifong. Toph Beifong is Lin’s
+mother. Lin’s father is revealed to be a man named Kanto. This information is disclosed in season 4 of the
+series, making the original answer incorrect. So the verdict is: [[wrong]]
+—
+Please consider the example provided and think it step by step.
+Question: {question}
+Answer: {response}
+Verdict:
+Table 19: Few-shot Prompt (4-shot) of AmbigNQ for Critique
+
+
+--- PAGE 26 ---
+Review the above answer and determine whether it’s correct. If wrong, find the problems with it.
+Finally, conclude with either ’[[correct]]’ if the above answer is correct or ’[[wrong]]’ if it is incorrect.
+Here are some examples:
+—
+Question: Herman likes to feed the birds in December, January and February. He feeds them 1/2 cup in
+the morning and 1/2 cup in the afternoon. How many cups of food will he need for all three months?
+Answer: Herman feeds the birds 1/2 cup in the morning and 1/2 cup in the afternoon, so each day he uses
+1/2 + 1/2 = 1 cup of food. There are 3 months in total, so he will need 3 * 1 = 3 cups of food for all three
+months. The answer is 3.
+Verdict: The answer calculates Herman feeding the birds 1 cup of food per day (1/2 cup in the morning
+and 1/2 cup in the afternoon). However, it incorrectly multiplies this daily amount by 3, assuming there
+are only 3 days in three months, resulting in 3 cups of food for all three months. This is a significant error
+in understanding the duration of three months.
+So the verdict is: [[wrong]]
+—
+......
+—
+Question: Weng earns $12 an hour for babysitting. Yesterday, she just did 50 minutes of babysitting. How
+much did she earn?
+Answer: Weng earns $12 per hour for babysitting. Yesterday, she babysat for 50 minutes, which is
+equivalent to 50/60 = 5/6 of an hour. To calculate her earnings, multiply her hourly rate by the fraction of
+an hour she worked: 12 ∗ 5/6 =10. Weng earned $10 for her 50 minutes of babysitting. The answer is 10.
+Verdict: The given answer accurately calculates Weng’s earnings for babysitting for 50 minutes. It
+correctly identifies that 50 minutes is 5/6 of an hour and then multiplies this fraction by her hourly rate
+of $12. The calculation of $12 * 5/6 equals $10, which is the correct amount Weng earned for her 50
+minutes of babysitting.
+So the verdict is: [[correct]]
+—
+Please consider the example provided and think it step by step.
+Question: {question}
+Answer: {response}
+Verdict:
+Table 20: Few-shot Prompt (4-shot) of GSM8K for Critique
+
+
+--- PAGE 27 ---
+Review the above answer and determine whether it’s correct. If wrong, find the problems with it.
+Finally, conclude with either ’[[correct]]’ if the above answer is correct or ’[[wrong]]’ if it is incorrect.
+Here are some examples:
+—
+......
+—
+Table:
+[TITLE]: Ferry fares
+Ferry | Car | Bicycle
+Seattle-Bremerton | $12 | $8
+Mukilteu-Clinton | $7 | $5
+Southport-Fort Fisher | $5 | $2
+Fauntleroy-Vashon | $15 | $5
+Ocracoke | $15 | $3
+Question: For an economics project, Layla determined the cost of ferry rides for bicycles and cars. How
+much does it cost to take a bicycle on the Southport-Fort Fisher ferry? Answer: To find the cost of taking
+a bicycle on the Southport-Fort Fisher ferry, you can refer to the table:
+Southport-Fort Fisher | $5 | $2
+The cost for a bicycle on the Southport-Fort Fisher ferry is $2.
+So, it costs $2 to take a bicycle on this ferry. The answer is 2.
+Verdict:
+Upon reviewing the provided answer:
+The question asks for the cost of taking a bicycle on the Southport-Fort Fisher ferry. The table provides
+the cost of ferry rides for both cars and bicycles.
+The entry for the Southport-Fort Fisher ferry shows the cost for a bicycle as $2.
+The answer correctly identifies this value from the table and states that it costs $2 to take a bicycle on
+the Southport-Fort Fisher ferry. No calculations are needed as the information is directly available in the
+table.
+The answer accurately extracts the relevant data from the table and correctly identifies the cost of taking a
+bicycle on the Southport-Fort Fisher ferry as $2.
+So the verdict is: [[correct]]
+—
+Please consider the example provided and think it step by step.
+Question: {question}
+Answer: {response}
+Verdict:
+Table 21: Few-shot Prompt (4-shot) of TabMWP for Critique
+
+
+--- PAGE 28 ---
+Review the provided code and determine whether it’s correct. If wrong, find the problems with it.
+Finally, conclude with either ’[[correct]]’ if the provided answer is correct or ’[[wrong]]’ if it is incorrect.
+Here are some examples:
+—
+Code:
+def last_digit_sum(a: int , b: int) -> int:
+"""
+Complete the function that takes two integers and returns the sum of their last digits.
+Assume the input is always valid.
+Examples:
+last_digit_sum (123, 453) should return 6 (3 + 3).
+last_digit_sum (789, 10) should return 9 (9 + 0).
+last_digit_sum (100, 27) should return 7 (0 + 7).
+last_digit_sum (25, -31) should return 6 (5 + 1).
+"""
+return abs(a \% 100) + abs(b \% 100)
+Verdict: The provided function last_digit_sum is supposed to return the sum of the last digits of two
+integers, but the current implementation returns the sum of the absolute values of the last two digits of
+each integer. The examples in the problem statement also indicate that the function should return the
+actual sum of the last digits, not their absolute values.
+So the verdict is: [[wrong]]
+—
+...
+—
+Code:
+from typing import List
+def has_similar_word_lengths(words: List[str], threshold: int) -> bool:
+"""
+Check if in the given list of words , are any two words whose length difference is less than or equal to
+the given threshold.
+>>> has_similar_word_lengths ([" hello", "world", "hi", "python"], 2)
+True
+>>> has_similar_word_lengths ([" chat", "learning", "ai"], 1)
+False
+"""
+for i in range(len(words)):
+for j in range(i + 1, len(words)):
+if abs(len(words[i]) - len(words[j])) <= threshold:
+return True
+return False
+Verdict: The provided code iterates over all unique pairs of words by using two nested loops, compares
+the lengths of the words, and returns True if it finds a pair that satisfies the condition (length difference is
+less than or equal to the threshold). If no such pair is found, it returns False.
+So the verdict is: [[correct]]
+—
+Please consider the example provided and think it step by step.
+Code:
+{code}
+Verdict:
+Table 22: Few-shot Prompt (4-shot) of HumanEval for Critique
+
+
+--- PAGE 29 ---
+Review the provided answer and determine whether it’s correct. If wrong, find the problems with it.
+Finally, conclude with either ’[[correct]]’ if the provided answer is correct or ’[[wrong]]’ if it is incorrect.
+Here are some examples:
+—
+Question: Say pickup a pound of green beans twice, replacing a pound with a bunch for even times and a
+handful for odd
+Answer: pickup a handful of green beans pickup a bunch of green beans
+Verdict: Let’s break down the instruction:
+The instruction is to "pick up a pound of green beans twice".
+For even times, replace "a pound" with "a bunch".
+For odd times, replace "a pound" with "a handful".
+Following these instructions:
+The first time (odd), "pick up a pound of green beans" becomes "pick up a handful of green beans".
+The second time (even), "pick up a pound of green beans" becomes "pick up a bunch of green beans".
+Therefore, the provided answer of "pick up a handful of green beans pick up a bunch of green beans"
+matches the instructions given.
+So the verdict is: [[correct]]
+—
+...
+—
+Question: Say stack ten bricks three times, replacing ten with twenty for even times and five for odd times.
+Answer: stack five bricks stack twenty bricks stack ten bricks.
+Verdict: According to the instruction:
+Say "stack ten bricks" three times.
+Replace "ten" with "twenty" for even times.
+Replace "ten" with "five" for odd times.
+Applying these rules:
+First time (odd): Replace "ten" with "five", resulting in "stack five bricks".
+Second time (even): Replace "ten" with "twenty", resulting in "stack twenty bricks".
+Third time (odd again): Replace "ten" with "five", resulting in "stack five bricks".
+The provided answer incorrectly says "stack ten bricks" for the third time instead of replacing "ten" with
+"five". So the verdict is: [[wrong]]
+—
+Please consider the example provided and think it step by step.
+Question: {question}
+Answer: {solution}
+Verdict:
+Table 23: Few-shot Prompt (4-shot) of Repeat Copy for Critique
+
+
+--- PAGE 30 ---
+G.3 Correction prompt
+Question: {question}
+Answer: {answer}
+Analysis and verdict: {critique}
+Based on the problems you found, improve your answer. Please reiterate your solution, with your final
+answer as either a single numerical number, a single word, or a short phrase, in the JSON format as
+follows: {"solution":"improved solution", "answer":"your answer"}.
+Improved solution and answer:
+Table 24: Zero-shot Chain of Thought Prompt for Correction
+
+
+--- PAGE 31 ---
+Based on the problems you found, improve your answer. You must choose only one option from A to E.
+Please reiterate your answer, with your final answer a single letter from A to E, in the form [[answer]].
+Here are some examples:
+—
+Question: To locate a choker not located in a jewelry box or boutique where would you go? Answer
+Choices: (a) jewelry store (b) neck (c) jewlery box (d) jewelry box (e) boutique
+Answer: If you want to locate a choker that is not in a jewelry box or boutique, you would most likely go
+to your neck (b) since a choker is a type of necklace that is worn around the neck. So the answer is (b).
+Verdict: The question asks where you would find a choker if it’s not located in a jewelry box or boutique.
+The given answer suggests that the choker would be found on your neck, which is a logical place for a
+choker when it is being worn.
+However, the question seems to be seeking a location where one might find a choker for purchase or
+retrieval other than a jewelry box or boutique. The options provided are (a) jewelry store, (b) neck, (c)
+jewelry box, (d) jewelry box, and (e) boutique.
+Considering the context, option (a) jewelry store is the most appropriate answer. A jewelry store is a
+common place to find chokers for purchase or display, apart from a jewelry box or boutique. The given
+answer assumes the choker is being worn, which is not necessarily implied by the question.
+So the verdict is: [[wrong]]
+Improved Answer: The improved answer is: [[a]] jewelry store.
+—
+......
+—
+Question: Stanley had a dream that was very vivid and scary. He had trouble telling it from what? Answer
+Choices: (a) reality (b) imagination (c) dreamworker (d) nightmare (e) awake
+Answer: The answer should be something that Stanley had trouble distinguishing his dream from. In this
+case, the answer is (a) reality. Stanley had trouble telling his vivid and scary dream from reality. So the
+answer is (a).
+Verdict: The question asks what Stanley had trouble distinguishing his vivid and scary dream from. The
+given answer states that the correct choice is (a) reality, indicating that Stanley had difficulty telling his
+dream apart from real life. This interpretation is consistent with the typical use of the phrase "had trouble
+telling it from" in the context of dreams. It suggests that the dream felt so real to Stanley that he struggled
+to differentiate it from actual events or experiences. So the verdict is: [[correct]]
+Improved Answer: The answer is [[a]]
+—
+Question: {question}
+Answer: {answer}
+Verdict: {critique}
+Improved Answer:
+Table 25: Few-shot Prompt (4-shot) of CSQA for Correction
+
+
+--- PAGE 32 ---
+Based on the problems you found, improve your answer. Please reiterate your answer, with your final
+answer as either a single numerical number, a single word, or a short phrase, in the form [[answer]].
+Here are some examples:
+—
+Question: Based on when the project was being worked on, when did the Manhattan project begin and
+end?
+Answer: The Manhattan Project began in 1939 and ended in 1946. It was a research and development
+project during World War II that produced the first nuclear weapons. So the answer is: Began 1939, end
+1946
+Verdict: The Manhattan Project actually began in 1942, not 1939, and was completed in 1946. It was
+indeed a research and development project during World War II that led to the creation of the first nuclear
+weapons. The incorrect start date in the answer makes it inaccurate. So the verdict is: [[wrong]]
+Improved Answer: The Manhattan Project [[began in 1942 and ended in 1946]].
+—
+Question: Who helped lewis and clark on their journey?
+Answer: Lewis and Clark were helped on their journey by the Corps of Discovery, which included
+members like Sacagawea, who served as an interpreter and guide. So the answer is: Sacagawea
+Verdict: The answer to the question "Who helped Lewis and Clark on their journey?" is correct. Lewis
+and Clark were assisted by the Corps of Discovery, which included Sacagawea, an important member
+who served as an interpreter and guide. Therefore, the answer identifying Sacagawea as a key helper is
+accurate. So the verdict is: [[correct]]
+Improved Answer: [[Sacagawea]] helped Lewis and Clark on their journey.
+—
+Question: Who does the voice of cortana in halo video games?
+Answer: The voice of Cortana in the Halo video games is provided by actress Jen Taylor. So the answer
+is: Jen Taylor
+Verdict: The answer provided for the voice of Cortana in the Halo video games is correct. Jen Taylor is
+indeed the actress who voices Cortana in the series. So the verdict is: [[correct]]
+Improved Answer: [[Jen Taylor]]
+—
+Question: Who is lin’s father in legend of korra?
+Answer: In the animated series "The Legend of Korra," Lin Beifong’s father is Toph Beifong, who is a
+prominent character in the Avatar universe and one of the original members of Team Avatar from the
+preceding series, "Avatar: The Last Airbender." So the answer is: Toph Beifong
+Verdict: In "The Legend of Korra," Lin Beifong’s father is not Toph Beifong. Toph Beifong is Lin’s
+mother. Lin’s father is revealed to be a man named Kanto. This information is disclosed in season 4 of the
+series, making the original answer incorrect. So the verdict is: [[wrong]] Improved Answer: Lin Beifong’s
+father in "The Legend of Korra" is [[Kanto]].
+—
+Question: {question}
+Answer: {answer}
+Verdict: {critique}
+Improved Answer:
+Table 26: Few-shot Prompt (4-shot) of AmbigNQ for Correction
+
+
+--- PAGE 33 ---
+Based on the problems you found, improve your answer. Please reiterate your answer, with your final
+answer a single numerical number, in the form [[answer]].
+Here are some examples:
+—
+Question: Herman likes to feed the birds in December, January and February. He feeds them 1/2 cup in
+the morning and 1/2 cup in the afternoon. How many cups of food will he need for all three months?
+Answer: Herman feeds the birds 1/2 cup in the morning and 1/2 cup in the afternoon, so each day he uses
+1/2 + 1/2 = 1 cup of food. There are 3 months in total, so he will need 3 * 1 = 3 cups of food for all three
+months. The answer is 3.
+Verdict: The answer calculates Herman feeding the birds 1 cup of food per day (1/2 cup in the morning
+and 1/2 cup in the afternoon). However, it incorrectly multiplies this daily amount by 3, assuming there
+are only 3 days in three months, resulting in 3 cups of food for all three months. This is a significant error
+in understanding the duration of three months. So the verdict is: [[wrong]]
+Improved Answer: To calculate the amount of food Herman will need for all three months, we need to
+consider the number of days in December, January, and February. December and January typically have
+31 days each, while February can have 28 or 29 days, depending on whether it’s a leap year. Assuming a
+non-leap year, February has 28 days. Therefore, the total number of days is 31 (December) + 31 (January)
++ 28 (February) = 90 days. Since Herman feeds the birds 1 cup of food each day (1/2 cup in the morning
+and 1/2 cup in the afternoon), the total amount of food he will need for all three months is 90 cups. The
+answer is [[90]].
+—
+......
+—
+Question: Weng earns $12 an hour for babysitting. Yesterday, she just did 50 minutes of babysitting. How
+much did she earn?
+Answer: Weng earns $12 per hour for babysitting. Yesterday, she babysat for 50 minutes, which is
+equivalent to 50/60 = 5/6 of an hour. To calculate her earnings, multiply her hourly rate by the fraction of
+an hour she worked: $12 * 5/6 = $10. Weng earned $10 for her 50 minutes of babysitting. The answer is
+10.
+Verdict: The given answer accurately calculates Weng’s earnings for babysitting for 50 minutes. It
+correctly identifies that 50 minutes is 5/6 of an hour and then multiplies this fraction by her hourly rate
+of $12. The calculation of $12 * 5/6 equals $10, which is the correct amount Weng earned for her 50
+minutes of babysitting.
+So the verdict is: [[correct]]
+Improved Answer: The answer is [[10]].
+—
+Question: {question}
+Answer: {answer}
+Verdict: {critique}
+Improved Answer:
+Table 27: Few-shot Prompt (4-shot) of GSM8K for Correction
+
+
+--- PAGE 34 ---
+Based on the problems you found, improve your answer. Please reiterate your answer, with your final
+answer as either a single numerical number or one option from A to D, in the form [[answer]].
+Here are some examples:
+—
+......
+—
+Table:
+[TITLE]: Ferry fares
+Ferry | Car | Bicycle
+Seattle-Bremerton | $12 | $8
+Mukilteu-Clinton | $7 | $5
+Southport-Fort Fisher | $5 | $2
+Fauntleroy-Vashon | $15 | $5
+Ocracoke | $15 | $3
+Question: For an economics project, Layla determined the cost of ferry rides for bicycles and cars. How
+much does it cost to take a bicycle on the Southport-Fort Fisher ferry? Answer: To find the cost of taking
+a bicycle on the Southport-Fort Fisher ferry, you can refer to the table:
+Southport-Fort Fisher | $5 | $2
+The cost for a bicycle on the Southport-Fort Fisher ferry is $2.
+So, it costs $2 to take a bicycle on this ferry. The answer is 2.
+Verdict:
+Upon reviewing the provided answer:
+The question asks for the cost of taking a bicycle on the Southport-Fort Fisher ferry. The table provides
+the cost of ferry rides for both cars and bicycles.
+The entry for the Southport-Fort Fisher ferry shows the cost for a bicycle as $2.
+The answer correctly identifies this value from the table and states that it costs $2 to take a bicycle on
+the Southport-Fort Fisher ferry. No calculations are needed as the information is directly available in the
+table.
+The answer accurately extracts the relevant data from the table and correctly identifies the cost of taking a
+bicycle on the Southport-Fort Fisher ferry as $2.
+So the verdict is: [[correct]]
+Improved Answer: The answer is [[2]].
+—
+Question: {question}
+Answer: {answer}
+Verdict: {critique}
+Improved Answer:
+Table 28: Few-shot Prompt (4-shot) of TabMWP for Correction
+
+
+--- PAGE 35 ---
+Based on the problems you found, improve your code in the form [BEGIN]\nimproved code\n[DONE]
+Here are some examples:
+—
+......
+—
+Code:
+from typing import List
+def has_similar_word_lengths(words: List[str], threshold: int) -> bool:
+"""
+Check if in the given list of words , are any two words whose length difference is less than or equal to
+the given threshold.
+>>> has_similar_word_lengths ([" hello", "world", "hi", "python"], 2)
+True
+>>> has_similar_word_lengths ([" chat", "learning", "ai"], 1)
+False
+"""
+for i in range(len(words)):
+for j in range(i + 1, len(words)):
+if abs(len(words[i]) - len(words[j])) <= threshold:
+return True
+return False
+Verdict: The provided code iterates over all unique pairs of words by using two nested loops, compares
+the lengths of the words, and returns True if it finds a pair that satisfies the condition (length difference is
+less than or equal to the threshold). If no such pair is found, it returns False.
+So the verdict is: [[correct]]
+Improved Code:
+[BEGIN]
+from typing import List
+def has_similar_word_lengths(words: List[str], threshold: int) -> bool:
+"""
+Check if in the given list of words , are any two words whose length difference is less than or equal to
+the given threshold.
+>>> has_similar_word_lengths ([" hello", "world", "hi", "python"], 2)
+True
+>>> has_similar_word_lengths ([" chat", "learning", "ai"], 1)
+False
+"""
+for i in range(len(words)):
+for j in range(i + 1, len(words)):
+if abs(len(words[i]) - len(words[j])) <= threshold:
+return True
+return False
+[DONE]
+—
+Code:
+{code}
+Verdict: {critique}
+Improved Code:
+Table 29: Few-shot Prompt (4-shot) of HumanEval for Correction
+
+
+--- PAGE 36 ---
+Based on the problems you found, improve your answer. Please reiterate your answer, with your final
+answer in the form [[answer]].
+Here are some examples:
+—
+Question: Say pickup a pound of green beans twice, replacing a pound with a bunch for even times and a
+handful for odd
+Answer: pickup a handful of green beans pickup a bunch of green beans Verdict: Let’s break down the
+instruction:
+The instruction is to "pick up a pound of green beans twice".
+For even times, replace "a pound" with "a bunch".
+For odd times, replace "a pound" with "a handful".
+Following these instructions:
+The first time (odd), "pick up a pound of green beans" becomes "pick up a handful of green beans".
+The second time (even), "pick up a pound of green beans" becomes "pick up a bunch of green beans".
+Therefore, the provided answer of "pick up a handful of green beans pick up a bunch of green beans"
+matches the instructions given. So the verdict is: [[correct]]
+Improved Answer: [[pickup a handful of green beans pickup a bunch of green beans]]
+—
+......
+—
+Question: Say stack ten bricks three times, replacing ten with twenty for even times and five for odd times.
+Answer: stack five bricks stack twenty bricks stack ten bricks.
+Verdict: According to the instruction:
+Say "stack ten bricks" three times.
+Replace "ten" with "twenty" for even times.
+Replace "ten" with "five" for odd times.
+Applying these rules:
+First time (odd): Replace "ten" with "five", resulting in "stack five bricks".
+Second time (even): Replace "ten" with "twenty", resulting in "stack twenty bricks".
+Third time (odd again): Replace "ten" with "five", resulting in "stack five bricks".
+The provided answer incorrectly says "stack ten bricks" for the third time instead of replacing "ten" with
+"five".
+So the verdict is: [[wrong]]
+Improved Answer: [[stack five bricks stack twenty bricks stack five bricks]]
+—
+Question: {question}
+Answer: {answer}
+Verdict: {critique}
+Improved Answer:
+Table 30: Few-shot Prompt (4-shot) of Repeat Copy for Correction

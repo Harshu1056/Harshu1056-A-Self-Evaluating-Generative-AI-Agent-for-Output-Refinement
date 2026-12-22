@@ -5,12 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
-from typing import Any, Callable
+from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -20,11 +19,24 @@ from agents.generator import GeneratorAgent
 from config import CRITIC_MODEL, CRITIC_TEMPERATURE, GENERATOR_MODEL, GENERATOR_TEMPERATURE
 from pipeline.orchestrator import PipelineOrchestrator
 from utils.ollama_client import OllamaClient
+from utils.scorer import parse_critique_json
 import utils.ollama_client as ollama_module
+from evaluation.reference_checks import evaluate_reference
 
 
 DATA_DIR = Path(__file__).parent / "data"
-VALID_SYSTEMS = {"s0", "s1", "s2", "s3", "s4", "proposed"}
+SYSTEM_ALIASES = {
+    "b1": "b1",
+    "b2": "b2",
+    "b3": "b3",
+    "p1": "p1",
+    "proposed": "p1",
+    "s0": "b1",
+    "s1": "b2",
+    "s3": "b3",
+    "s4": "p1",
+}
+VALID_SYSTEMS = set(SYSTEM_ALIASES)
 
 
 def load_items(dataset: str) -> list[dict[str, Any]]:
@@ -74,57 +86,59 @@ def append_jsonl(path: Path, record: dict[str, Any]) -> None:
         stream.write(json.dumps(record, ensure_ascii=True) + "\n")
 
 
-def fixed_self_refine(prompt: str, system_name: str) -> dict[str, Any]:
-    """S1/S2 local baselines that use qwen3:4b for all calls and fixed retry budgets."""
+def fixed_two_pass_refinement(prompt: str) -> dict[str, Any]:
+    """B2: a Qwen-only fixed baseline with exactly two feedback-rewrite cycles."""
     client = OllamaClient()
-    initial = client.chat(
-        model=GENERATOR_MODEL,
-        temperature=GENERATOR_TEMPERATURE,
-        role=f"{system_name}_generate",
-        messages=[{"role": "user", "content": prompt}],
-    )
-    if system_name == "s1":
+    # Keep the initial prompt identical to B1, B3, and P1.
+    current = GeneratorAgent().generate(prompt)
+    initial = current
+    passes: list[dict[str, Any]] = []
+    for pass_no in range(1, 3):
         feedback_prompt = (
             "Review the answer below against the original request. Give concrete corrections only.\n\n"
-            f"Request:\n{prompt}\n\nAnswer:\n{initial}"
+            f"Request:\n{prompt}\n\nAnswer:\n{current}"
         )
-    else:
-        feedback_prompt = (
-            "Reflect on the answer below. Identify one or more mistakes that could cause a wrong final answer, "
-            "then state how to correct them.\n\n"
-            f"Request:\n{prompt}\n\nAnswer:\n{initial}"
+        feedback = client.chat(
+            model=GENERATOR_MODEL,
+            temperature=GENERATOR_TEMPERATURE,
+            role=f"b2_feedback_{pass_no}",
+            messages=[{"role": "user", "content": feedback_prompt}],
         )
-    feedback = client.chat(
-        model=GENERATOR_MODEL,
-        temperature=GENERATOR_TEMPERATURE,
-        role=f"{system_name}_feedback",
-        messages=[{"role": "user", "content": feedback_prompt}],
-    )
-    final = client.chat(
-        model=GENERATOR_MODEL,
-        temperature=GENERATOR_TEMPERATURE,
-        role=f"{system_name}_refine",
-        messages=[
+        refined = client.chat(
+            model=GENERATOR_MODEL,
+            temperature=GENERATOR_TEMPERATURE,
+            role=f"b2_refine_{pass_no}",
+            messages=[
+                {
+                    "role": "user",
+                    "content": (
+                        f"Original request:\n{prompt}\n\nDraft:\n{current}\n\nFeedback:\n{feedback}\n\n"
+                        "Write a corrected final answer."
+                    ),
+                }
+            ],
+        )
+        passes.append(
             {
-                "role": "user",
-                "content": (
-                    f"Original request:\n{prompt}\n\nDraft:\n{initial}\n\nFeedback:\n{feedback}\n\n"
-                    "Write a corrected final answer."
-                ),
+                "iteration_no": pass_no,
+                "response": current,
+                "feedback": feedback,
+                "refined_response": refined,
             }
-        ],
-    )
+        )
+        current = refined
     return {
         "initial_answer": initial,
-        "passes": [{"pass_no": 1, "answer": initial, "feedback": feedback, "refined_answer": final}],
-        "final_answer": final,
-        "stop_reason": "fixed baseline budget exhausted",
+        "passes": passes,
+        "final_answer": current,
+        "stop_reason": "fixed two-pass refinement budget exhausted",
         "final_critique": None,
+        "refinement_cycles": 2,
     }
 
 
 def run_system(system_name: str, prompt: str) -> dict[str, Any]:
-    if system_name == "s0":
+    if system_name == "b1":
         answer = GeneratorAgent().generate(prompt)
         return {
             "initial_answer": answer,
@@ -132,10 +146,11 @@ def run_system(system_name: str, prompt: str) -> dict[str, Any]:
             "final_answer": answer,
             "stop_reason": "single pass baseline",
             "final_critique": None,
+            "refinement_cycles": 0,
         }
-    if system_name in {"s1", "s2"}:
-        return fixed_self_refine(prompt, system_name)
-    if system_name == "s3":
+    if system_name == "b2":
+        return fixed_two_pass_refinement(prompt)
+    if system_name == "b3":
         result = PipelineOrchestrator(
             generator_model=GENERATOR_MODEL,
             critic_model=GENERATOR_MODEL,
@@ -152,7 +167,79 @@ def run_system(system_name: str, prompt: str) -> dict[str, Any]:
         "quality_approved": result.quality_approved,
         "final_score": result.final_score,
         "pipeline_duration_seconds": result.duration_seconds,
+        # An attempted refinement counts even if the model returns identical text.
+        "refinement_cycles": max(
+            0, len(result.iterations) - (1 if result.quality_approved else 0)
+        ),
     }
+
+
+def evaluation_critique(prompt: str, answer: str, reference: Any) -> dict[str, Any]:
+    """Score each final answer with the same frozen evaluator, outside the method budget."""
+    client = OllamaClient()
+    evaluator_request = {
+        "original_query": prompt,
+        "candidate_answer": answer,
+        "reference_criteria": reference,
+        "required_output": {
+            "accuracy_score": "0-10",
+            "consistency_score": "0-10",
+            "completeness_score": "0-10",
+            "clarity_score": "0-10",
+            "hallucination_score": "0-10",
+            "issues_found": "specific output-based list",
+            "suggestions": "specific output-based list",
+            "overall_score": "average of five scores",
+            "refinement_needed": "boolean",
+        },
+    }
+    raw = client.chat(
+        model=CRITIC_MODEL,
+        temperature=0.0,
+        role="evaluation_judge",
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a frozen evaluation judge. Return valid JSON only. Evaluate the candidate "
+                    "against the supplied reference criteria, not against a preferred writing style. "
+                    "The hallucination_score is a hallucination-free grounding score: 10 means no unsupported "
+                    "or fabricated claims, and 0 means the answer is entirely fabricated. Never use 0 to mean "
+                    "'zero hallucinations'."
+                ),
+            },
+            {"role": "user", "content": json.dumps(evaluator_request, ensure_ascii=True)},
+        ],
+    )
+    return parse_critique_json(raw).model_dump()
+
+
+def calibrate_hallucination_score(
+    critique: dict[str, Any], reference_evaluation: dict[str, Any]
+) -> dict[str, Any]:
+    """Use the deterministic reference contradiction check for grounding in this pilot.
+
+    Small local judges may treat zero as "zero hallucinations" despite an inverse rubric.
+    Preserve that raw value, then use the explicit reference check for the public metric.
+    """
+    calibrated = dict(critique)
+    calibrated["model_hallucination_score"] = calibrated.get("hallucination_score")
+    calibrated["hallucination_score"] = (
+        0.0 if reference_evaluation["hallucination_error"] else 10.0
+    )
+    calibrated["hallucination_score_source"] = "deterministic_reference_contradiction_check"
+    dimensions = (
+        "accuracy_score",
+        "consistency_score",
+        "completeness_score",
+        "clarity_score",
+        "hallucination_score",
+    )
+    calibrated["overall_score"] = round(
+        sum(float(calibrated[field]) for field in dimensions) / len(dimensions), 2
+    )
+    calibrated["refinement_needed"] = calibrated["overall_score"] < 7.5
+    return calibrated
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -168,7 +255,7 @@ def make_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = make_parser().parse_args()
-    system_name = "s4" if args.system == "proposed" else args.system
+    system_name = SYSTEM_ALIASES[args.system]
     selected = sample_items(load_items(args.dataset), args.n, args.seed)
     args.out.mkdir(parents=True, exist_ok=True)
     records_path = args.out / "items.jsonl"
@@ -207,6 +294,19 @@ def main() -> None:
         started = perf_counter()
         try:
             trajectory = run_system(system_name, str(item["prompt"]))
+            trace_records_before_judge = [
+                json.loads(line)
+                for line in trace_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ] if trace_path.exists() else []
+            reference_evaluation = evaluate_reference(
+                trajectory["final_answer"],
+                item.get("metadata", {}).get("evaluation", {}),
+            )
+            judge = evaluation_critique(
+                str(item["prompt"]), trajectory["final_answer"], item["reference"]
+            )
+            judge = calibrate_hallucination_score(judge, reference_evaluation)
             status = "completed"
             error = None
         except Exception as exc:
@@ -231,8 +331,14 @@ def main() -> None:
                 "status": status,
                 "error": error,
                 "wall_time_seconds": round(perf_counter() - started, 6),
-                "model_call_count": len(trace_records),
+                "model_call_count": len(trace_records_before_judge) if status == "completed" else 0,
+                "evaluation_model_call_count": (
+                    len(trace_records) - len(trace_records_before_judge) if status == "completed" else 0
+                ),
+                "total_model_call_count": len(trace_records),
                 "trace_path": str(trace_path),
+                "reference_evaluation": reference_evaluation if status == "completed" else {},
+                "evaluation_critique": judge if status == "completed" else {},
                 **trajectory,
             },
         )

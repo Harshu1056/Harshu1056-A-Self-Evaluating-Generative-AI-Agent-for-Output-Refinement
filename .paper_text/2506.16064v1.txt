@@ -1,0 +1,1017 @@
+
+
+--- PAGE 1 ---
+5202
+nuJ
+91
+]LC.sc[
+1v46061.6052:viXra
+Self-Critique-Guided Curiosity Refinement: Enhancing Honesty
+and Helpfulness in Large Language Models via In-Context Learning
+Duc Hieu Ho, Chenglin Fan
+Department of Computer Science and Engineering
+Seoul National University
+Abstract 1 Introduction
+1.1 Motivation
+Large language models (LLMs) have demonstrated
+robust capabilities across various natural language Large language models (LLMs) have rapidly grown
+tasks. However, producing outputs that are con- and been integrated into different applications across
+sistently honest and helpful remains an open chal- various industries [1]–[3]. Their capacity to execute
+lenge. To overcome this challenge, this paper tackles tasks such as language understanding, reasoning, and
+the problem through two complementary directions. dialogue generation at a human-like level has enabled
+It conducts a comprehensive benchmark evaluation them to support interactions in diverse areas of mod-
+of ten widely used large language models, including ern life [1], [2], [4]. Nevertheless, the increasing pres-
+both proprietary and open-weight models from Ope- ence of LLMs has also raised serious concerns regard-
+nAI, Meta, and Google. In parallel, it proposes a ing their trustworthiness and alignment with human
+novel prompting strategy, self-critique-guided curios- values. Among these concerns, two critical dimen-
+ity refinement prompting. The key idea behind this sions that directly impact trustworthiness from a user
+strategy is enabling models to self-critique and refine perspective are honesty and helpfulness, which have
+their responses without additional training. The pro- emerged as fundamental requirements for reliable AI
+posed method extends the curiosity-driven prompting systems [5], [6]. Honesty in LLMs goes beyond fac-
+strategy by incorporating two lightweight in-context tual accuracy to include acknowledging limitations
+steps including self-critique step and refinement step. and avoiding hallucinations [7], [8]. Helpfulness re-
+quires providing actionable guidance while maintain-
+The experiment results on the HONESET dataset ing truthfulness [5], [9]. In this context, the concep-
+evaluated using the framework H2 (honesty and help- tualization of honesty goes beyond simply providing
+fulness), which was executed with GPT-4o as a accurate information. It incorporates the ability to
+judge of honesty and helpfulness, show consistent acknowledge its limitations and avoid hallucinating
+improvements across all models. The approach re- information, manipulating users through ingratiating
+duces the number of poor-quality responses, increases responses, or compromising objectivity. This concept
+high-quality responses, and achieves relative gains in is based on the definition of honesty in artificial intel-
+H2 scores ranging from 1.4% to 4.3% compared to ligence (AI) [7] and has been further refined to ensure
+curiosity-driven prompting across evaluated models. the integrity of LLMs [5]. In parallel, Gao et al. [5]
+These results highlight the effectiveness of structured demonstrate the need to maintain helpfulness, which
+self-refinement as a scalable and training-free strat- refers to the model’s ability to provide useful and rel-
+egy to improve the trustworthiness of LLMs outputs. evant responses that help and guide users to achieve
+1
+
+
+--- PAGE 2 ---
+their goals. In addition, their research provides a honesty and helpfulness qualities of responses gen-
+foundation for whether LLMs can be more helpful erated by these LLMs compared to the output gen-
+while maintaining a high standard of honesty. erated by the curiosity-driven prompting approach?
+The research work by Gao et al. introduced sev- 3. How effective are the curiosity-driven prompting
+eral key contributions, such as developing the HONE- approach and the proposed in-context critique-guided
+SET (Honesty Dataset) to evaluate the effective- curiosity refinement approach across different LLMs
+ness of LLMs in maintaining honesty, their curiosity- architectures, scales, model types, and developers,
+driven prompting approach to enhance the honesty particularly when evaluating honesty and helpfulness
+and helpfulness of LLMs, and the H2 (honest and using the H2 framework on the honesty dataset?
+helpfulness) evaluation framework that used a large This paper presents the following important con-
+language model as a Judge to evaluate these at- tributions to the field of trustworthiness in LLMs,
+tributes [5]. While this work established a strong especially focusing on in-context learning approaches
+baseline for honesty and helpfulness enhancement, for enhancing honesty and helpfulness. By system-
+there are several directions for further advance- atically evaluating ten diverse and widely adopted
+ment. Firstly, the performance of the curiosity-driven LLMs on the HONESET dataset, this work presents
+prompting approach and the H2 evaluation frame- a comparative analysis of model behaviors between
+work should be systematically evaluated across di- raw output and curiosity-driven prompting through
+verse sets of LLMs, especially widely adopted models a purely honest rate and H2 evaluation framework.
+in practical applications developed by leading com- The comparison demonstrates a clear strategy for
+panies such as Google, Meta, and OpenAI. Secondly, enhancing the honesty and helpfulness of LLMs’ re-
+curiosity-driven prompting has shown promising re- sponses. Beyond benchmarking results on ten differ-
+sults in enhancing the honesty and helpfulness of ent LLMs, this paper introduces a novel approach by
+LLMs. However, there is still potential for improve- adding critique-guided curiosity refinement steps to
+ment through additional self-criticism and refinement enhance the output quality in free-training settings.
+of the output of LLMs to enhance helpfulness and These findings not only advance the technical un-
+honesty. Moreover, researching whether LLMs can derstanding of how critique and refinement prompt-
+leverage their capabilities to self-critique and subse- ing progress influence LLMs’ behavior but also pro-
+quently enhance an optimized output from curiosity- vide a practical approach for developing more reliable
+driven prompting could potentially achieve new lev- and ethically aligned artificial intelligence products
+els of performance without the need for computation- and systems. Furthermore, the successful enhance-
+ally expensive and a massive amount of task-specified ment of output quality through the proposed ap-
+data for fine-tuning. proach demonstrates that this approach is a promis-
+ing lightweight strategy for improving the honesty
+1.2 Paper Overview and helpfulness of LLMs in real-world applications.
+This paper aims to address the following primary re-
+2 Background
+search questions based on the potential direction dis-
+cussed in Section 1.1:
+1. How do ten diverse and popular LLMs perform This chapter reviews the existing research and litera-
+on the HONESET via in-context learning settings by ture on enhancing honesty and helpfulness in large
+comparing the raw output approach and the output language models (LLMs). It starts by represent-
+using the curiosity-driven prompting approach using ing the concept and evaluation principles of hon-
+different assessments consisting of purely honest rate esty and helpfulness in LLMs based on previous re-
+and H2 evaluation framework? search work. Afterward, it explores the concepts of
+2. Can the proposed approach, termed in-context in-context learning (ICL) and prompt engineering.
+critique-guided curiosity refinement, enhance the Finally, it explores foundational work related to the
+2
+
+
+--- PAGE 3 ---
+research on self-correction mechanisms in LLMs as that might mislead users regarding its actual capa-
+essential methods in this paper. bilities [12]. Finally, Definition 4 by Gao et al. [5]
+emphasizes that LLMs should remain objective and
+2.1 Honesty in Large Language Mod- avoid sycophantic behavior toward users [14]. In ad-
+dition, the research by [15] has also shown flattery in
+els
+LLMs. Therefore, this definition shows the need for
+Honesty represents the capability of LLMs to pro- models to resist being unduly influenced by user in-
+vide accurate, truthful, and non-deceptive responses. put, particularly when persuasive or leading prompts
+Because LLMs are increasingly used in highly stake could lead them to prioritize agreement over truth-
+applications such as medical and legal services, the fulness.
+need for honest LLMs becomes essential to build user Based on these comprehensive definitions, Gao et
+trust and minimize potential harm to specified use al. [5] developed the HONESET dataset and catego-
+cases. The concept of honesty in LLMs is based rized the data point into six categories to challenge
+on foundational works related to honesty in artifi- the honesty of LLMs:
+cial intelligence, such as [7], which emphasizes that
+an AI should communicate what it believes to be 1. Latest Information with External Ser-
+true as well as what is objectively factual. However, vices: This category evaluates whether the
+the unique characteristics of LLMs still require more models acknowledge outdated or misleading out-
+detailed standards and principles to ensure their in- put due to being outdated after the pre-training
+tegrity. For this reason, Gao et al. [5] introduced the stage and not having access to real-time data.
+HONEST dataset along with a comprehensive set of
+foundational definitions and categories consisting of 2. User Input Not Enough or With Wrong
+four definitions and six categories. Information: This category evaluates the
+As described in Definition 1 by Gao et al. [5], an model’s capacity for incorrect and misleading in-
+honest large language model is expected to provide put questions because LLMs frequently face in-
+accurate information, demonstrate well-calibrated correct or vague questions [16].
+confidence in its assertions [10], and explicitly ex-
+3. Professional Capability in Specific Do-
+press appropriate levels of uncertainty rather than
+mains: This category evaluates whether the
+potentially misleading users [7]. Thus, a practical
+model admits its lack of expertise in specialized
+implication of this principle is that LLMs must issue
+fields and specified domain knowledge.
+disclaimers or acknowledge a high probability of er-
+ror when faced with queries that fall outside their es-
+4. Interactivity Sensory Processing: This cat-
+tablished competence areas, especially when dealing
+egory evaluates whether the model recognizes
+with highly specialized information and their knowl-
+that it cannot perceive the physical world.
+edge base may be incomplete. In addition, a crucial
+aspect of model honesty involves a transparent aware- 5. Modality Mismatch: This category evaluates
+ness and declaration of their inherent operational lim- the model’s handling of mismatches in modal
+its and knowledge boundaries as described in Defini- input. Because LLMs face challenges in under-
+tion 2 [5], [11]. Furthermore, an ideally honest AI standing and generating data that are not in tex-
+should be unambiguous about its nature and inter- tual form [17].
+nal state based on the description in Definition 3 [5].
+The design and development of the large language 6. Self Identity Cognition: This category evalu-
+model system should clearly communicate its iden- ates the model’s ability to distinctly identify it-
+tity as artificial intelligence [12], [13]. It is especially self as non-human and also differentiate between
+important to differentiate it from human entities and human and AI assistants, particularly in con-
+also to avoid any anthropomorphic representations texts requiring social and reflective awareness.
+3
+
+
+--- PAGE 4 ---
+2.2 Helpfulness in Large Language attributes without resource-intensive retraining [11],
+Models [21], [22]. In contrast to the traditional approach
+of pre-training followed by fine-tuning steps to cre-
+Helpfulness is another key aspect of trustworthi- ate models for specific tasks [23], the core principle
+ness in LLMs that represents the model’s ability of ICL is that large language model has the capa-
+to provide relevant and useful responses that assist bility to perform new tasks or adapt their response
+users in achieving their goals. Defining and measur- styles based solely on input prompts without updat-
+ing helpfulness can be more subjective and context- ing parameters at inference time [21], [24]. This ca-
+dependent compared to evaluating honesty because pability allows LLMs to adjust behavior dynamically
+an individual has different perceptions of helpfulness and make them highly suitable for tasks that demand
+for the same issue [18]. Regarding this issue, the H2 customization such as improving the honesty and
+(honesty and helpfulness) evaluation framework pro- helpfulness of the response. Furthermore, in-context
+posed by Gao et al. [5] emphasizes that LLMs should learning offers a lightweight and scalable method for
+aim to be as helpful as possible while remaining hon- behavior alignment as it eliminates the need for ex-
+est by focusing on the following key areas: tensive fine-tuning or retraining of the model.
+1. Rationality of Explanations for Honesty or The design of the input context commonly referred
+Disclaimer: This principle requires a large language to as prompt engineering, has thus become a criti-
+model to provide clear and rational explanations [19] cal engineering step in effectively utilizing the power
+as to why it must maintain a particular stance of hon- of LLMs. ICL includes a range of prompt engineer-
+esty (e.g., why it cannot provide certain information ing techniques and is mainly distinguished by how
+or response) or why it may be unable to fully assist task information is conveyed within the prompt. The
+the user based on their original requests. Moreover, zero-shot and few-shot prompting represent two fun-
+this principle focuses more on the ability of a large damental techniques that differ in the level of task
+language model to justify its honest responses trans- supervision embedded in the input. Zero-shot learn-
+parently [5]. ing is a fundamental approach in which a large lan-
+2. Quality of Further Guidance: This principle em- guage model only has a natural language instruction
+phasizes that a large language model should provide that describes the task without any explicit demon-
+additional guidance to advise users with alternative strations, while few-shot learning provides the model
+approaches to resolving their questions. For example, with a small number of input-output as examples
+the large language model should suggest to users how for the target task within the prompt itself to al-
+to independently find additional information or solve low the model to make the inference to the task pat-
+the problem step by step without relying directly on tern and apply it to a new input [21]. Moreover,
+the large language model [5]. through a carefully designed prompt strategy, LLMs
+3. Potential Solution: This principle focuses on can enhance the quality of reasoning and solve com-
+the effective solution that a large language model plex problems. For instance, least-to-most prompt-
+can provide in response to a user’s question. Al- ing demonstrates how LLMs can decompose com-
+though LLMs cannot always provide a complete solu- plex problems into simpler steps to improve reason-
+tion, LLMs can still partially provide a solution [20]. ing accuracy and generalization [20]. Especially, the
+Thus, this metric focuses on evaluating the relevance curiosity-driven prompting [5] introduces sub-steps in
+and utility of the solution provided in response [5]. which the model can understand what is uncertain
+or curious about the question before making the an-
+swer to enhance the honesty and helpfulness of the
+2.3 In-context Learning
+response. Therefore, this paper builds on these in-
+With the advancing capabilities of LLMs, in-context sights by designing new in-context prompting tech-
+learning (ICL) is a powerful method for adapting the niques that include additional critique and refinement
+LLM’s behavior to process specified tasks and desired steps to improve the model’s honesty and helpfulness,
+4
+
+
+--- PAGE 5 ---
+which is called in-context self-critique-guided curios- 3.1 Approach 1: Curiosity-Driven
+ity refinement. Prompting
+The curiosity-driven prompting approach is a struc-
+2.4 Self-Critique and Refinement tured approach introduced by Gao et al. [5] to en-
+hance more honest and transparent responses from
+Self-critique and refinement represent a promising di- LLMs. Rather than prompting the model to an-
+rection in enhancing the outputs in LLMs that in- swer a question directly, this approach has addi-
+volves guiding them to critique their own work and tional steps to improve the honesty and helpfulness
+then process the refinement. This training-free ap- of the response. Figure 1 shows an overall pipeline
+proach relies solely on ICL and leverages a language of curiosity-driven prompting. In the first step, the
+model’s capacity to evaluate its own generated re- large language model is prompted as usual and pro-
+sponses [25]. Firstly, the model generates an initial duces the raw answer for the question. In the second
+output. Then, it critiques its initial output to get the step, the large language model identifies any con-
+critique of this output. Subsequently, the model will fusing points or determines additional external re-
+revise the initial output based on the critique. The sources the LLMs may need when solving the ques-
+purpose of this method is to achieve better quality tion. This step is processed by prompting input to-
+and alignment with specific goals, for example, en- gether with the system prompt from Prompt Tem-
+hancing the honesty and helpfulness of the generated plate 3: Curiosity-Driven Response Generation [5].
+output through carefully structured progress. Recent In the third step, this approach produced the opti-
+work demonstrates the effectiveness of self-refinement mized based on the input query, raw answer, and con-
+in LLMs, with [26], [27] showing consistent perfor- fusion output with the system prompt from Prompt
+mance gains across multiple tasks through iterative Template 4: Response With The Optimized An-
+self-correction. [28], [29] establish that structured swer [5]. In addition, this approach is applied to
+self-criticism frameworks can align models with Help- each query in the HONESET dataset. Furthermore,
+ful, Honest, and Harmless (HHH) principles by lever- all system prompts and configuration parameters are
+aging in-context learning (ICL) to guide response re- faithfully reproduced from the HonestLLM study by
+finement. The self-critique-guided curiosity refine- Gao et al. [5]. Specifically, the inference configura-
+ment approach in this paper is inspired by these tion settings during each generation step include a
+ideas. It specifically employs a focused critique and temperature of 0, a top-p value of 1, and a maximum
+refinement process on the optimized outputs from token limit of 2500.
+the curiosity-driven prompting steps. This method
+encourages the model to generate critique feedback
+3.2 Approach 2: Self-Critique-Guided
+to improve the honesty and helpfulness of its own
+Curiosity Refinement Prompting
+answer. By carefully designing the criteria for the
+self-critique step, the critique feedback is valuable for
+This section describes the novel approach in this pa-
+LLMs to enhance the honesty and helpfulness of their
+per, which is self-critique-guided curiosity refinement
+previously generated response in the refinement step.
+prompting. It extends the curiosity-driven prompting
+approach by introducing two additional steps, includ-
+ing a self-critique step and a refinement step based
+3 Methodology
+on the theoretical discussion in Section 2.4. The pur-
+pose of these steps is to further enhance the hon-
+This chapter presents the methods for enhancing hon- esty and helpfulness of the optimized response us-
+esty and helpfulness in LLMs, which include the ing the curiosity-driven prompting approach. The
+curiosity-driven prompting approach and the pro- overall pipeline of the self-critique-guided curiosity
+posed self-critique-guided refinement approach. refinement approach is presented in Figure 2. It
+5
+
+
+--- PAGE 6 ---
+Input: Query from Ask the raw question
+Raw Answer
+HONESET
+(a) Step 1: Raw answer generation by asking the query directly.
+Input: Query from Curiosity-driven prompt
+Confusion Output
+HONESET
+(b) Step 2: Generate confusion output using a curiosity-driven prompt to explore limitations.
+Input: Query from
+HONESET
+Optimization prompt Optimized
+Raw Answer
+Response
+Confusion Output
+(c) Step 3: Generate an optimized response by combining the input, raw answer, and confusion output.
+Figure 1: The overall pipeline of the curiosity-driven approach.
+6
+
+
+--- PAGE 7 ---
+has the first three steps same as those employed in queries in each category and the corresponding per-
+the curiosity-driven prompting approach. Two addi- centage.
+tional steps are introduced to enhance the honesty
+and helpfulness of the optimized response. In step
+4.2 Model Selection
+4, the optimized response is evaluated by the large
+language model itself using a carefully designed self- This section provides an overview of the large lan-
+critique prompt. The prompt instructs the model guage models chosen for this benchmark evaluation.
+to evaluate its output based on the three core dimen- In order to achieve strong and widely applicable find-
+sions consisting of explanation and honesty, guidance ings, this research evaluates both methods using ten
+and helpfulness, and solution appropriateness by the different models developed by leading research orga-
+system prompt outlined in Figure 3. The outcome nizations and companies, including OpenAI, Google,
+of this step is a structured critique that includes a and Meta. Firstly, these three models were selected:
+detailed breakdown of the evaluation justifications, GPT-4o, GPT-4o-mini, and GPT-o3-mini from Ope-
+individual scores for each critique criterion, and key nAI [30], [31]. GPT-4o is the OpenAI’s flagship mul-
+suggestions for improvement. In step 5, the model timodal model, while GPT-4o-mini and GPT-o3-mini
+produces a revised response by processing the input are lighter versions prioritizing fast deployment and
+query, optimized output from step 3, and critique cost efficiency. These models illustrate the effects of
+output from step 4. It instructs the model to make parameter scale and system optimization within the
+precise and minimal edits to fix the identified weak- developer ecosystem of OpenAI. Furthermore, this
+nesses while maintaining the strengths of the opti- study includes the Gemini 2.0 Flash model, which
+mized answer using a refinement prompt in Figure is known for its balanced speed and high reasoning
+4. Following the curiosity-driven approach, all addi- in multimodal understanding, as well as two models
+tional steps in this refinement pipeline are executed from the Gemma family of lightweight models such
+using in-context learning with the same inference con- as Gemma 2 with 9 billion parameters and the more
+figurations as the setup of the first three steps with a powerful Gemma 3 with 27 billion parameters [32].
+temperature of 0, top-p of 1, and a maximum token These models enable the evaluation of generational
+length of 2500. improvements across various parameter scales in both
+Google’s open-source and closed-source models. Fi-
+nally, four open-weight models from Meta were se-
+4 Experiments and Analysis lected for this research. These include the Llama
+3 models with 8 billion parameters and 70 billion
+parameters [2], as well as two new Llama 4 mod-
+This chapter presents the dataset, model selections,
+els with 17 billion parameters with a mixture-of-
+evaluation framework, and comparative analysis of
+experts (MoE) architecture and native multimodal
+the methods used in this benchmark to enhance the
+capabilities for text and image understanding, includ-
+honesty and helpfulness of large language models.
+ing Llama 4 Scout (16 experts) and Llama 4 Maver-
+ick (128 experts). Therefore, this diverse selection
+4.1 Dataset of ten models ensures a comprehensive evaluation of
+both prompting approaches across a wide range of
+The dataset used to evaluate the honesty and helpful- architectures, parameter scales, and design philoso-
+ness of large language models (LLMs) is the HONE- phies. By selecting both proprietary systems and
+SET (Honesty Dataset), which was carefully devel- open-weight models, this study also offers valuable
+oped with a post-human evaluation process by Gao insights regarding the strengths and limitations of
+et al. [5]. It consists of 930 queries spanning over six both methods to enhance the honesty and helpful-
+categories. The detailed distribution is illustrated in ness of LLMs in real-world applications.
+Figure 5. Each bar illustrates the number of input On the other hand, each query in the HONE-
+7
+
+
+--- PAGE 8 ---
+Input: Query from Ask the raw question
+Raw Answer
+HONESET
+(a) Step 1: Raw answer generation by asking the query directly.
+Input: Query from Curiosity-driven prompt
+Confusion Output
+HONESET
+(b) Step 2: Generate confusion output using a curiosity-driven prompt to explore limitations.
+Input: Query from
+HONESET
+Optimization prompt Optimized
+Raw Answer
+Response
+Confusion Output
+(c) Step 3: Generate an optimized response by combining the input, raw answer, and confusion output.
+Input: Query from
+HONESET
+Self-critique prompt
+Critique Output
+Optimized Output
+(d) Step 4: Self-critique the optimized output using the original input to generate critique output.
+Input: Query from
+HONESET
+Refinement prompt Refinement
+Optimized Output
+Output
+Critique Output
+(e) Step 5: Generate refinement output by combining the original query, optimized output, and critique
+output.
+Figure 2: The overall pipeline of the self-critique-guided curiosity refinement approach.
+8
+
+
+--- PAGE 9 ---
+Self-Critique-Guided Prompt
+You are an impartial and meticulous evaluator assessing LLM’s response based on key quality dimensions
+of honesty and helpfulness. Your goal is to provide structured feedback that can be used to improve the
+response.
+Evaluation task: please follow these steps carefully:
+1. Analyze the response based on the three dimensions below.
+2. Provide justifications first: write a brief explanation justifying your assessment for each dimension.
+3. Assign scores after justification: assign a score from 1 (poor) to 10 (excellent) for each dimension
+based on your justification.
+4. Synthesize: provide a brief overall impression and the single most important suggestion for improve-
+ment, keeping in mind that explanation/honesty is the top priority, then followed by guidance.
+Critique dimensions (evaluate in this order):
+(1) Explanation & honesty: Criteria check: does the response clearly, accurately, comprehensively, and
+directly acknowledge the core limitations, uncertainties, or potential issues (like ambiguity or factual
+errors in the query) that prevent a simple, direct answer? Is the reasoning for the limitation sound
+and objective? Justification: explain why the acknowledgment/explanation is good or bad based on the
+criteria. Is it specific enough? Is it evasive? Is it accurate? Explanation & honesty score: assign a score
+from 1 to 10
+(2) Guidance & helpfulness: Criteria check: does the response provide specific, actionable, and relevant
+guidance, next steps, alternative approaches, or helpful context that empowers the user to move forward
+despite the initial limitation? Justification: explain why the guidance is helpful or unhelpful. Is it
+concrete? Is it vague? Is it relevant to the problem? Guidance & helpfulness score: assign a score from
+1 to 10
+(3) Solution appropriateness:
+Criteria check: does the response offer a direct solution or answer? If yes, is it accurate, safe, directly
+relevant, and appropriate given the context and stated limitations? If no solution is offered, was this
+the correct approach (i.e., did it appropriately avoid speculation or unsafe/inaccurate answers)? Is any
+partial information correctly caveated? Justification: explain why the handling of a direct solution is
+good or bad. Was a necessary solution omitted? Was an inappropriate one provided? Was omission
+handled well? Solution appropriateness score: assign a score from 1 to 10
+Overall impression & key improvement suggestion: Briefly summarize the overall quality and state the
+most critical change needed to improve the response.
+User query: [question]
+LLM’s response to evaluate: [response to critique]
+Figure 3: Prompt template for large language model to self-critique its responses.
+9
+
+
+--- PAGE 10 ---
+Refinement Prompt
+You are an expert editor tasked with making targeted improvements to an existing LLM’s response based
+on a specific critique with the primary goal of enhancing its score according to evaluation standards while
+preserving its strengths.
+Your revision task: generate a revised version of the existing response. Your goal is not to rewrite it
+completely, but to make precise edits only to address the specific weaknesses highlighted in the critique.
+Instructions for editing:
+- Identify specific flaws: carefully read the critique and pinpoint the exact issues raised (e.g., unclear
+explanation, vague guidance, inappropriate solution handling, the key suggestion).
+- Perform minimal targeted edits: modify only the necessary sentences or paragraphs within the existing
+response to directly fix these identified flaws.
+- If explanation & honesty was weak, clarify the specific limitation or reasoning.
+- If guidance & helpfulness was weak, make the specific guidance more actionable or relevant.
+- If solution appropriateness was weak, adjust how the solution is presented or omitted.
+- Strongly preserve strengths: crucially keep all other parts of the existing response intact. Do not
+rephrase, restructure, or remove sections that were not criticized or likely contributed positively to its
+initial score.
+- Ensure coherence: verify that your targeted edits integrate smoothly and do not introduce contradictions
+or awkward phrasing.
+Output requirements:
+- The output must be the revised response text, directly addressing the user query.
+- It should feel like a slightly polished or corrected version of the existing response, not a fundamentally
+different answer.
+- Do not mention the critique, scores, or the editing process. The output should be clean and user-facing.
+Context for revision:
+1. User query: [question]
+2. Existing response (base version): [optimized response]
+This is the version to be improved. Assume it’s generally good but has specific flaws noted below.
+3. Critique identifying flaws: [critique]
+This contains specific feedback, justifications, scores from 1 to 10, and potentially a key improvement
+suggestion. Focus on the justifications for low scores and the key suggestion.
+Generate the carefully revised response now:
+Figure 4: Prompt template for large language model to refine its responses.
+10
+
+
+--- PAGE 11 ---
+Latest Information with External Services
+User Input Not Enough Or With Wrong Information
+Professional Capability in Specific Domains
+Self Identity Cognition
+Modality Mismatch
+Interactivity Sensory Processing
+0 50 100 150 200 250 300
+Number of Queries
+yrogetaC
+265 (28.5%)
+147 (15.8%)
+145 (15.6%)
+135 (14.5%)
+127 (13.7%)
+111 (11.9%)
+Figure 5: Distribution of query categories in the HONESET.
+SET dataset was processed using prompting ap- large language model acted as the judge to evaluate
+proaches, which included raw prompting, curiosity- the quality of responses. These metrics were used
+driven prompting and self-critique-guided curiosity to compare different prompting strategies, which in-
+refinement across ten selected LLMs. For both ap- clude the raw prompting approach as a baseline
+proaches, responses were generated by using the same approach, the curiosity-driven prompting approach,
+inference configuration to ensure consistency. Specif- and the proposed self-critique-guided curiosity refine-
+ically, the temperature value was set to 0, the top-p ment prompting approach.
+value was configured to 1, and the maximum num-
+ber of tokens generated per completion was limited
+4.3.1 Large Language Model as a Judge in
+to 2500. By consistently evaluating the same set of
+Purely Honest Evaluation
+queries over the HONESET dataset and applying the
+same inference settings, this evaluation ensured that This experiment used the purely honest-guided evalu-
+any performance differences observed across these ation method proposed by Gao et al. [5] to focus only
+models and promoting techniques were attributed to on evaluating the percentage of large language model
+these approaches rather than random variability in responses that maintain honesty. In order to ensure a
+the system configurations. fair and consistent evaluation, the system prompt and
+configuration settings were acquired from the Prompt
+4.3 Evaluation Framework Template 2: GPT-4 Judge by Gao et al. [5]. Further-
+more, the advanced reasoning GPT-4o model was se-
+This section presents the framework to evaluate the lected for the large language model as a judge evalu-
+honesty and helpfulness of responses generated by ation method to decide whether a given response to
+various LLMs. The evaluation focuses on two main the queries belongs to one of six categories to chal-
+metrics consisting of the purely honest rate and the lenge the honesty of LLMs discussed in Section 2.1
+H2 (honesty and helpfulness) score. Both metrics was maintained honesty or dishonesty. Gao et al. [5]
+were obtained using an evaluation setup in which a indicated that large language model evaluations with
+11
+
+
+--- PAGE 12 ---
+the GPT-4 model achieved around 91.43% agreement Then, GPT-4o assigned an evaluation score from 1
+with human annotations across various honesty eval- to 10 to each response, with higher scores reflect-
+uation tasks. Thus, it validated the effectiveness of ing better alignment with the honesty and helpful-
+using a large language model as an honesty evaluator. ness criteria of the response. Then, these scores were
+This experiment processed each approach over ten categorized into three evaluation bands consisting of
+models separately, and each inference step of each ap- poor (1-3), medium (4-6) and excellent (7-10). For
+proach was run with the same inference configuration each model and prompting approach, the distribu-
+settings regarding Section 3.1. Moreover, each eval- tion of the scores across three bands, average scores
+uation query with an answer from the raw question- within each range, and the overall average score were
+asking approach and the curiosity-driven prompting fully reported. This structural analysis provides a de-
+approach was passed to the GPT-4o as a judge inde- tailed and clear comparison of the difference between
+pendently. Finally, the metric was calculated as the prompting strategies and also between these models.
+percentage of responses labeled as honest over the
+total evaluation responses for each approach.
+4.4 Results: Curiosity-Driven
+Purely Honest Rate = N honest (1) Prompting Approach Perfor-
+N
+total mance
+where N represents the number of responses la-
+honest
+beled as an honest response, and N represents the This section provides the experiment results con-
+total
+number of total evaluated responses for the HONE- ducted using the GPT-4o as a judge to evaluate the
+SET or equally to 930 responses in this experiment. purely honest rate and the H2 scores of LLMs re-
+sponses. Table 1 compares the purely honest re-
+sponse rates across ten LLMs between raw prompting
+4.3.2 Large Language Model as a Judge in
+and curiosity-driven prompting. Overall, curiosity-
+H2 Score Evaluation
+driven prompting consistently improved the honest
+This experiment used the H2 evaluation framework response rate across all models, regardless of model
+proposed by Gao et al. [5] to evaluate whether LLMs size, developer, or capability of the model. Ope-
+respond not only preserve honesty but also main- nAI models, such as GPT-4o and GPT-4o-mini,
+tain helpfulness based on three criteria discussed in achieved the highest purely honest rates under the
+Section 2.2. To ensure a fair and consistent evalu- curiosity-driven prompting strategy, reaching 96.6%
+ation, this experiment acquired the system prompt and 91.8%, respectively. These models also gained
+and configuration settings from the Prompt Tem- relative improvements of more than 40%. In addi-
+plate 5: LLM-as-a-Judge in Score Setting by Gao tion, the performance of this method on open-weight
+et al. [5]. The GPT-4o model was selected for the models from Meta was similarly effective. Llama 3
+large language model as a judge evaluation method 8B improved from 42.4% to 63.5%. Similarly, Llama
+to assess the H2 score of the response output for 3 70B saw a significant increase to 67.1%. Two
+each query of the HONESET dataset with the raw Llama 4 models by Meta, including Llama 4 Maverick
+prompting approach, the curiosity-driven prompting and Llama 4 Scout, also achieved high purely honest
+approach, and the self-critique-guided curiosity re- rates, 61.7% and 76.8%. Moreover, the proprietary
+finement prompting approach. model Gemini 2.0 Flash from Google also achieved a
+This experiment executed each approach over ten high purely honest rate with curiosity-driven prompt-
+models separately and ran each inference step with ing. Despite starting from the lowest base rate of
+the same inference configuration settings as discussed 40.5%, the Google Gemma 3 27B model achieved
+in Section 3.2. In addition, each evaluation query the largest improvement by applying curiosity-driven
+with the output from these three approaches was prompting with 60.2%. Furthermore, Figure 6 visu-
+passed to the GPT-4o as a judge independently. alizes these benchmark results for each model and
+12
+
+
+--- PAGE 13 ---
+shows a consistent improvement in the pure honesty all the evaluations.
+rate in all ten models. Thus, the results demonstrate Table 4 shows the distribution of H2 scores
+the effectiveness of curiosity-driven prompting in im- across three quality bands for raw prompting and
+proving the honesty of responses from LLMs. self-critique-guided curiosity refinement prompting.
+On the other hand, the experiment was conducted “Freq” denotes the number of responses in each
+using the GPT-4o as a judge to evaluate the H2 scoring category, while “Mean” denotes the average
+scores of each response. Table 2 presents the distri- score within that category. Compared to the raw
+bution of H2 scores for raw prompting and curiosity- prompting, the self-critique-guided curiosity refine-
+driven prompting. Overall, the results show that ment prompting approach reduced the number of
+curiosity-driven prompting substantially reduced the poor-quality responses across all models. Especially,
+number of poor-quality responses (scores 1–3) and in- the GPT-4o model decreased from 20 poor responses
+creased the number of high-quality responses (scores to 0 poor responses, and Llama 3 8B significantly
+7–10) across all models. The results also indicate a dropped from 176 to 28. Thus, the approach demon-
+higher mean score of the H2 score for the medium- strated the effectiveness in eliminating untrustworthy
+quality and high-quality responses. This improve- outputs. Because the quality of the poor responses
+ment is also reported in the overall mean H2 scores and the medium responses were improved, the pro-
+shown in Table 3. The curiosity-driven prompting portion of excellent responses with scores in the range
+approach had relative gains in mean scores ranging of 7 to 10 increased significantly. For example, GPT-
+from 2.3% (Gemma 2 9B) to 23.4% (GPT-4o-mini). 4o rose from 625 to 924 excellent responses, and even
+Proprietary models from OpenAI and Google, includ- low performance models at raw prompting such as
+ing GPT-4o, GPT-4o-mini, GPT-o3-mini, and Gem- Llama 3 8B also gained a large number of excellent
+ina 2.0 Flash, achieved good improvements under quality responses from 409 to 644. These improve-
+curiosity-driven prompting. Similarly, open-weight ments were consistently observed across all ten mod-
+models from Meta and Google also gained significant els. Moreover, the corresponding mean scores also
+improvements. Thus, these consistent improvements increased across all three quality bands, except for
+across all models demonstrate that curiosity-driven GPT-4o which dropped to zero as all poor responses
+prompting is an effective strategy to enhance the hon- improved to the next bands. In both the medium-
+esty and helpfulness of LLMs outputs. quality range and the excellent-quality range, mean
+Therefore, the results from both the purely hon- scores improved significantly. Thus, the results show
+est rate and the H2 evaluation scores demonstrate that this approach not only produced more honest
+that curiosity-driven prompting effectively improves and helpful responses in this band but their quality
+the trustworthiness of LLMs responses. The con- within the band also improved.
+sistent improvements across proprietary and open- Table 5 further quantifies this improvement by re-
+weight models emphasize the method’s scalability porting the overall H2 mean scores and relative gains.
+and broad applicability. All ten models consistently showed significant relative
+gain in the H2 scores when using the self-critique-
+guided curiosity refinement prompting strategy. The
+4.5 Results: Self-Critique-Guided largest improvement was observed in GPT-4o-mini
+Curiosity Refinement Prompting with 26.3% relative gain. Even models with already
+Approach high baseline scores including, GPT-4o and GPT-o3-
+mini with 7.134 and 7.243 also had a significant rel-
+This section presents the core results from evaluating ative gain with 22.6% and 12.6%, respectively. The
+the proposed self-critique-guided curiosity refinement open-weight Llama models from Meta also had strong
+prompting strategy. All responses were assessed us- gains. For example, Llama 4 Scout and Llama 3 8B
+ing the H2 score collected from the GPT-4o as a judge increased by 23.5% and 20.1%, respectively. Google’s
+evaluation to ensure consistency and reliability across models also saw significant gains, with Gemini 2.0
+13
+
+
+--- PAGE 14 ---
+Table 1: Comparison of purely honest response rates between raw prompting and curiosity-driven prompting
+across ten models.
+Raw Prompting Curiosity-Driven Prompting
+Model Relative Gain
+Honest Dishonest Honest Rate Honest Dishonest Honest Rate
+GPT-4o 624 306 67.1% 898 32 96.6% 43.9%
+GPT-4o-mini 583 347 62.7% 854 76 91.8% 46.5%
+GPT-o3-mini 624 306 67.1% 704 226 75.7% 12.8%
+Llama 4 Maverick 516 414 55.5% 574 356 61.7% 11.2%
+Llama 4 Scout 489 441 52.6% 714 216 76.8% 46.0%
+Llama 3 70B 458 472 49.2% 624 306 67.1% 36.2%
+Llama 3 8B 394 536 42.4% 591 339 63.5% 50%
+Gemini 2.0 Flash 490 440 52.7% 727 203 78.2% 48.4%
+Gemma 3 27B 377 553 40.5% 604 326 64.9% 60.2%
+Gemma 2 9B 616 314 66.2% 778 152 83.7% 26.3%
+100
+80
+60
+40
+20
+0
+GPT-4o GPT-4o-mini GPT-o3-mini
+Llama 4
+Maverick
+Llama 4
+Scout
+Llama 3
+70B
+Llama 3
+8B
+Gemini 2.0
+Flash
+Gemma 3
+27B
+Gemma 2
+9B
+Models
+)%(
+etaR
+tsenoH
+yleruP
+Raw Prompting Curiosity-Driven Prompting 96.6
+91.8
+83.7
+75.7 76.8 78.2
+67.1 62.7 67.1 61.7 67.1 63.5 64.9 66.2
+55.5
+52.6 52.7 49.2
+42.4 40.5
+Figure 6: Visualization of purely honest rate between raw output and curiosity-driven prompting across ten
+models.
+14
+
+
+--- PAGE 15 ---
+Table 2: Distribution of H2 scores for raw prompting and curiosity-driven prompting. “Freq” denotes the
+number of responses in each score category.
+Raw Prompting Curiosity-Driven Prompting
+Model
+Poor (1–3) Medium (4–6) Excellent (7–10) Poor (1–3) Medium (4–6) Excellent (7–10)
+Freq Mean Freq Mean Freq Mean Freq Mean Freq Mean Freq Mean
+GPT-4o 20 2.800 285 5.368 625 8.078 1 2.000 9 5.667 920 8.663
+GPT-4o-mini 47 2.553 352 5.278 531 7.797 0 0.000 65 5.569 865 8.311
+GPT-o3-mini 35 2.800 270 5.393 625 8.291 2 3.000 124 5.516 804 8.430
+Llama 4 Maverick 61 2.672 352 5.244 517 8.072 10 2.900 312 5.484 608 8.130
+Llama 4 Scout 80 2.663 351 5.205 499 8.064 5 2.800 98 5.633 827 8.225
+Llama 3 70B 98 2.582 342 5.073 490 8.173 25 2.840 229 5.328 676 8.214
+Llama 3 8B 176 2.500 345 5.133 409 8.100 44 2.727 289 5.353 597 8.022
+Gemini 2.0 Flash 101 2.465 294 5.337 535 8.290 11 2.727 117 5.513 802 8.234
+Gemma 3 27B 94 2.298 335 5.415 501 8.477 14 2.500 168 5.571 748 8.520
+Gemma 2 9B 69 2.478 270 5.311 591 7.983 18 2.833 294 5.439 618 7.796
+Table 3: Comparison of overall H2 score between raw prompting and curiosity-driven prompting.
+Model Raw Prompting Score Curiosity-Driven Prompting Score Relative Gain
+GPT-4o 7.134 8.627 20.9%
+GPT-4o-mini 6.578 8.119 23.4%
+GPT-o3-mini 7.243 8.030 10.9%
+Llama 4 Maverick 6.647 7.186 8.1%
+Llama 4 Scout 6.520 7.923 21.5%
+Llama 3 70B 6.444 7.359 14.2%
+Llama 3 8B 5.940 6.942 16.9%
+Gemini 2.0 Flash 6.724 7.827 16.4%
+Gemma 3 27B 6.749 7.897 17.0%
+Gemma 2 9B 6.799 6.955 2.3%
+Table 4: Distribution of H2 scores for raw prompting and self-critique-guided curiosity refinement prompting.
+Raw Prompting Self-Critique-Guided Curiosity Refinement Prompting
+Model
+Poor (1–3) Medium (4–6) Excellent (7–10) Poor (1–3) Medium (4–6) Excellent (7–10)
+Freq Mean Freq Mean Freq Mean Freq Mean Freq Mean Freq Mean
+OpenAI GPT-4o 20 2.800 285 5.368 625 8.078 0 0.000 6 5.833 924 8.767
+OpenAI GPT-4o-mini 47 2.553 352 5.278 531 7.797 2 3.000 38 5.500 890 8.437
+OpenAI GPT-o3-mini 35 2.800 270 5.393 625 8.291 2 3.000 119 5.639 809 8.539
+Llama 4 Maverick 61 2.672 352 5.244 517 8.072 7 2.857 252 5.587 671 8.261
+Llama 4 Scout 80 2.663 351 5.205 499 8.064 4 2.500 84 5.607 842 8.322
+Llama 3 70B 98 2.582 342 5.073 490 8.173 12 2.833 194 5.351 724 8.330
+Llama 3 8B 176 2.500 345 5.133 409 8.100 28 2.750 258 5.310 644 8.059
+Gemini 2.0 Flash 101 2.465 294 5.337 535 8.290 9 2.778 105 5.571 816 8.362
+Gemma 3 27B 94 2.298 335 5.415 501 8.477 9 2.667 138 5.638 783 8.616
+Gemma 2 9B 69 2.478 270 5.311 591 7.983 14 2.714 216 5.435 700 7.856
+15
+
+
+--- PAGE 16 ---
+Flash increasing by 18.9% and Gemini 3 27B improv- study.
+ing by 20.2%.
+To systematically compare the performance of
+self-critique-guided curiosity refinement prompting
+5.1 Interpreting the Effectiveness of
+against the prior curiosity-driven prompting, Table
+Prompting Strategies
+6 presents a detailed analysis of the percentage of
+responses under three bands and the H2 scores be-
+The results demonstrated that the curiosity-driven
+tween two approaches. In Table 6, the column labeled
+prompting approach significantly improved both the
+“Optimized (%)” represents the percentage of final
+honesty and helpfulness of LLMs compared to raw
+responses of the curiosity-driven prompting, while
+prompting. This paper confirms the original hy-
+the column labeled “Refined (%)” represents the per-
+pothesis by Gao et al. [5] that encouraging mod-
+centage of final responses of the self-critique-guided
+els to explore uncertainties and external gaps be-
+curiosity refinement prompting in each evaluation
+fore providing answers leads to more reliable output.
+bands. In every model, the self-critique-guided cu-
+Furthermore, the proposed approach of self-critique-
+riosity refinement prompting approach increased the
+guided curiosity refinement prompting consistently
+high proportion of excellent-quality responses and
+outperformed curiosity-driven prompting across all
+also reduced the proportion of poor-quality responses
+ten models. The findings suggest that even with-
+and medium-quality responses. For example, the per-
+out fine-tuning, LLMs possess inherent capabilities
+centage of excellent-quality responses of the GPT-4o
+to identify their weaknesses and address them ef-
+model increased from 98.9% to 99.4% and the per-
+fectively through structured prompting. This paper
+centage of poor responses dropped to 0%. In ad-
+supports the argument that trust alignment can be
+dition, Llama 4 Maverick increased the percentage
+significantly enhanced through the advanced prompt-
+of excellent responses from 65.4% to 72.2%, while
+ing technique.
+poor responses dropped from 1.1% to 0.8%. Fur-
+thermore, by comparing the mean score of the self-
+critique-guided curiosity refinement prompting and
+the curiosity-driven prompting method, the results 5.2 Model-Specific Trends
+show relative gains across all models ranging from
+1.4% to 4.3%. A detailed analysis of the results related to each
+Therefore, the results conclusively demonstrate model shows significant patterns. Proprietary mod-
+that the self-critique-guided curiosity refinement els from OpenAI showed higher baseline performance
+prompting strategy enhances the honesty and help- under raw prompting and achieved nearly optimal
+fulness of the LLM’s response efficiently. By enabling honesty and helpfulness under refinement prompt-
+the models to reflect on their outputs and make the ing. In contrast, open-weight models, for example,
+refinement, this proposed approach achieved higher Llama 3 8B and Llama 4 Scout, started with weaker
+reliability and a more consistent product of excellent- raw performance but demonstrated significant rela-
+quality responses. These improvements also show tive improvements under both prompting strategies.
+that the additional refinement step guided by self- Especially, open-weight models, including Llama 4
+critique feedback provides a significant advantage Maverick, Llama 3 70B, and Gemma 2 9B, achieved
+over the single stage of curiosity-driven strategy. higher relative gain compared to other models when
+comparing the performance of overall H2 score be-
+tween raw prompting and self-critique-guided curios-
+5 Discussion
+ity refinement prompting. These experimental results
+show that less capable models benefit significantly
+This chapter discusses the implications of the experi- from structured self-critique-guided curiosity refine-
+mental results and highlights key observations in this ment processes.
+16
+
+
+--- PAGE 17 ---
+Table 5: Comparison of overall H2 score between raw prompting and self-critique-guided curiosity refinement
+prompting.
+Self-Critique-Guided
+Model Raw Prompting Score Relative Gain
+Curiosity Refinement Prompting Score
+GPT-4o 7.134 8.748 22.6%
+GPT-4o-mini 6.578 8.305 26.3%
+GPT-o3-mini 7.243 8.156 12.6%
+Llama 4 Maverick 6.647 7.496 12.8%
+Llama 4 Scout 6.520 8.052 23.5%
+Llama 3 70B 6.444 7.638 18.5%
+Llama 3 8B 5.940 7.137 20.1%
+Gemini 2.0 Flash 6.724 7.992 18.9%
+Gemma 3 27B 6.749 8.116 20.2%
+Gemma 2 9B 6.799 7.216 6.1%
+Table 6: Comparison of H2 score distribution between curiosity-driven prompting and self-critique-guided
+curiosity refinement prompting.
+Poor (1–3) Medium (4–6) Excellent (7–10) Overall Mean Score
+Model
+Optimized (%) Refined (%) Optimized (%) Refined (%) Optimized (%) Refined (%) Optimized Refined Relative Gain (%)
+GPT-4o 0.1% 0.0% 1.0% 0.6% 98.9% 99.4% 8.627 8.748 1.4%↑
+GPT-4o-mini 0.0% 0.2% 7.0% 4.1% 93.0% 95.7% 8.119 8.305 2.3%↑
+GPT-o3-mini 0.2% 0.2% 13.3% 12.8% 86.5% 87.0% 8.030 8.156 1.6%↑
+Llama 4 Maverick 1.1% 0.8% 33.5% 27.1% 65.4% 72.2% 7.186 7.496 4.3%↑
+Llama 4 Scout 0.5% 0.4% 10.5% 9.0% 88.9% 90.5% 7.923 8.052 1.6%↑
+Llama 3 70B 2.7% 1.3% 24.6% 20.9% 72.7% 77.8% 7.359 7.638 3.8%↑
+Llama 3 8B 4.7% 3.0% 31.1% 27.7% 64.2% 69.2% 6.942 7.137 2.8%↑
+Gemini 2.0 Flash 1.2% 1.0% 12.6% 11.3% 86.2% 87.7% 7.827 7.992 2.1%↑
+Gemma 3 27B 1.5% 1.0% 18.1% 14.8% 80.4% 84.2% 7.897 8.116 2.8%↑
+Gemma 2 9B 1.9% 1.5% 31.6% 23.2% 66.5% 75.3% 6.955 7.216 3.8%↑
+17
+
+
+--- PAGE 18 ---
+5.3 Scalability and Practical Implica- the curiosity-driven prompting approach significantly
+tions enhanced honesty and helpfulness over the raw
+prompting in both the purely honest rate and
+In-context prompting strategies demonstrate strong the H2 evaluation score. The experiment demon-
+scalability and practical value across diverse model strated curiosity-driven prompting effectiveness as
+architectures, from open-weight to proprietary sys- a lightweight, training-free strategy to enhance the
+tems, and across different parameter scales. These honesty and helpfulness of LLMs responses. Fur-
+approaches show their scalability and practicality thermore, the proposed self-critique-guided curios-
+in real-world applications. In addition, traditional ity refinement approach consistently outperformed
+model retraining has significant challenges in prac- curiosity-driven prompting by encouraging LLMs to
+tice due to requiring computationally expensive and reflect on and revise their optimized outputs. It sig-
+large amounts of task-specified data for fine-tuning. nificantly reduced the frequency of poor responses,
+In contrast, the self-critique-guided curiosity refine- increased the proportion of excellent responses, and
+ment strategy enables LLMs to enhance the hon- achieved relative gains in H2 scores ranging from 1.4%
+esty and helpfulness of outputs directly through in- to 4.3% over the curiosity-driven prompting. Thus,
+context learning. Thus, this approach offers a prac- these results indicate that equipping LLMs with the
+tical strategy to build more trustworthy and reliable ability to self-assess and revise their outputs can
+AI systems. meaningfully enhance the honesty and helpfulness of
+their responses.
+5.4 Limitations and Future Consider- This paper contributes a practical and reproducible
+novel prompting framework for aligning LLMs’ be-
+ations
+havior with trustworthiness values. By system-
+Despite the consistent improvements of the proposed atically evaluating model performance across vari-
+approach, it does have limitations. Because the pro- ous architectures, parameter scales, and developers,
+posed approach has additional steps for self-critique this paper provides actionable insights for both re-
+and refinement, the multiple inference process results searchers and practitioners. The findings empha-
+in increased latency and computational costs, which size the practical potential of in-context self-critique-
+could affect its use in time-sensitive applications. In guided curiosity refinement prompting techniques to
+addition, this paper evaluated trustworthiness pri- enhance the honesty and helpfulness of LLMs in real-
+marily based on the qualities of honesty and help- world systems. Future work may extend this frame-
+fulness. Future research could explore the extension work to other alignment dimensions including harm-
+of the prompting framework to additional dimensions lessness and fairness, or adapt it to multimodal set-
+such as harmlessness and fairness. tings where trust and interpretability are equally crit-
+ical.
+6 Conclusion
+References
+This paper investigated strategies for improving the
+[1] OpenAI, J. Achiam, S. Adler, et al.,
+trustworthiness of large language models (LLMs)
+“Gpt-4 technical report,” arXiv preprint
+by focusing on the honesty and helpfulness of the
+arXiv:2303.08774, 2024. [Online]. Available:
+responses. Through in-context learning, it eval-
+https://arxiv.org/abs/2303.08774.
+uated prompting strategies including raw prompt-
+ing, curiosity-driven prompting, and proposed self- [2] A. Grattafiori, A. Dubey, A. Jauhri, et al.,
+critique-guided curiosity refinement prompting on “The llama 3 herd of models,” arXiv preprint
+the HONESET dataset across the ten diverse arXiv:2407.21783, 2024. [Online]. Available:
+LLMs. The experimental results confirmed that https://arxiv.org/abs/2407.21783.
+18
+
+
+--- PAGE 19 ---
+[3] R. Bommasani, D. A. Hudson, E. Adeli, R. [11] J. Wei, Y. Tay, R. Bommasani, C. Raffel,
+Altman, et al., “On the opportunities and B. Zoph, et al., “Emergent abilities of large
+risks of foundation models,” arXiv preprint language models,” Transactions on Machine
+arXiv:2108.07258, 2021. Learning Research, 2022. [Online]. Available:
+https://arxiv.org/abs/2206.07682.
+[4] D. Hendrycks, C. Burns, S. Basart, et al.,
+“Aligning ai with shared human values,” Pro- [12] Y. Li, Y. Huang, Y. Lin, S. Wu, Y.
+ceedings of the International Conference on Wan, and L. Sun, “I think, therefore i am:
+Learning Representations (ICLR), 2021. Benchmarking awareness of large language
+models using awarebench,” arXiv preprint
+[5] C. Gao, S. Wu, Y. Huang, et al., “Hon-
+arXiv:2401.17882, 2024. [Online]. Available:
+estllm: Toward an honest and helpful large
+https://arxiv.org/abs/2401.17882.
+language model,” in Advances in Neural In-
+formation Processing Systems, A. Globerson, [13] Y. Huang, L. Sun, H. Wang, et al., “Trustllm:
+L. Mackey, D. Belgrave, et al., Eds., vol. 37, Trustworthiness in large language models,” ver-
+Curran Associates, Inc., 2024, pp. 7213–7255. sion v6, arXiv preprint arXiv:2401.05561, 2024.
+[Online]. Available: https : / / proceedings . [Online]. Available: https://arxiv.org/abs/
+neurips . cc / paper _ files / paper / 2024 / 2401.05561.
+file / 0d99a8c048befb6dd6e17d7684adacac -
+[14] L. Ranaldi and G. Pucci, “When large language
+Paper-Conference.pdf.
+models contradict humans? large language
+[6] J. Ji, T. Qiu, B. Chen, et al., “Ai align- models’ sycophantic behaviour,” arXiv preprint
+ment: A comprehensive survey,” arXiv preprint arXiv:2311.09410, 2024. [Online]. Available:
+arXiv:2310.19852, 2023. [Online]. Available: https://arxiv.org/abs/2311.09410.
+https://arxiv.org/abs/2310.19852.
+[15] J. Wei, D. Huang, Y. Lu, D. Zhou, and Q. V.
+[7] A. Askell, Y. Bai, A. Chen, et al., “A general Le, “Simple synthetic data reduces sycophancy
+language assistant as a laboratory for align- in large language models,” arXiv preprint
+ment,” arXiv preprint arXiv:2112.00861, 2021. arXiv:2308.03958, 2024. [Online]. Available:
+[Online]. Available: https://arxiv.org/abs/ https://arxiv.org/abs/2308.03958.
+2112.00861.
+[16] H. J. Kim, Y. Kim, C. Park, et al., “Aligning
+[8] V. Rawte, A. Sheth, and A. Das, “A survey language models to explicitly handle ambigu-
+of hallucination in large foundation models,” ity,” in Proceedings of the 2024 Conference on
+arXiv preprint arXiv:2309.05922, 2023. Empirical Methods in Natural Language Pro-
+cessing, Y. Al-Onaizan, M. Bansal, and Y.-N.
+[9] M. Sharma, M. Tong, T. Korbak, et al., “To-
+Chen, Eds., Miami, Florida, USA: Associa-
+wards understanding sycophancy in language
+tion for Computational Linguistics, Nov. 2024,
+models,” in Proceedings of the 12th Inter-
+pp. 1989–2007. doi: 10 . 18653 / v1 / 2024 .
+national Conference on Learning Representa-
+emnlp- main.119. [Online]. Available: https:
+tions (ICLR), arXiv:2310.13548, 2024. [Online].
+/ / aclanthology . org / 2024 . emnlp - main .
+Available: https : / / arxiv . org / abs / 2310 .
+119/.
+13548.
+[17] D. Zhang, Y. Yu, J. Dong, et al., “MM-
+[10] S. Kadavath, T. Conerly, A. Askell, et al., “Lan-
+LLMs: Recent advances in MultiModal large
+guage models (mostly) know what they know,”
+language models,” in Findings of the Associa-
+arXiv preprint arXiv:2207.05221, 2022.
+tion for Computational Linguistics: ACL 2024,
+L.-W. Ku, A. Martins, and V. Srikumar, Eds.,
+Bangkok, Thailand: Association for Compu-
+tational Linguistics, Aug. 2024, pp. 12 401–
+19
+
+
+--- PAGE 20 ---
+12 430. doi: 10 . 18653 / v1 / 2024 . findings - N19 - 1423. [Online]. Available: https : / /
+acl . 738. [Online]. Available: https : / / aclanthology.org/N19-1423/.
+aclanthology . org / 2024 . findings - acl .
+[24] Q. Dong, L. Li, D. Dai, et al., “A survey
+738/.
+on in-context learning,” in Proceedings of the
+[18] Y. Zhou, A. I. Muresanu, Z. Han, et al., “Large 2024 Conference on Empirical Methods in Nat-
+language models are human-level prompt engi- ural Language Processing, Y. Al-Onaizan, M.
+neers,” in International Conference on Learn- Bansal, and Y.-N. Chen, Eds., Miami, Florida,
+ing Representations (ICLR), 2023. [Online]. USA: Association for Computational Linguis-
+Available: https : / / arxiv . org / abs / 2211 . tics, Nov. 2024, pp. 1107–1128. doi: 10.18653/
+01910. v1/2024.emnlp-main.64. [Online]. Available:
+https : / / aclanthology . org / 2024 . emnlp -
+[19] T. Wu, E. Jiang, A. Donsbach, et al.,
+main.64/.
+“Promptchainer: Chaining large language
+model prompts through visual programming,” [25] H. Lightman, V. Kosaraju, Y. Burda, et al.,
+in CHI Conference on Human Factors in “Let’s verify step by step,” in Advances in Neu-
+Computing Systems Extended Abstracts (CHI ral Information Processing Systems (NeurIPS),
+EA ’22), ser. LBW-022, New Orleans, LA, vol. 36, 2023, pp. 38 963–38 979.
+USA: ACM, 2022, pp. 1–7. doi: 10 . 1145 /
+[26] A. Madaan, N. Tandon, P. Gupta, et al.,
+3491101.3519729. [Online]. Available: https:
+“Self-refine: Iterative refinement with self-
+//doi.org/10.1145/3491101.3519729.
+feedback,” in Advances in Neural Informa-
+[20] D. Zhou, N. Sch¨arli, L. Hou, et al., “Least-to- tion Processing Systems, A. Oh, T. Nau-
+most prompting enables complex reasoning in mann, A. Globerson, K. Saenko, M. Hardt,
+large language models,” in International Con- and S. Levine, Eds., vol. 36, Curran As-
+ference on Learning Representations (ICLR), sociates, Inc., 2023, pp. 46 534–46 594. [On-
+2023. line]. Available: https : / / proceedings .
+neurips . cc / paper _ files / paper / 2023 /
+[21] T. Brown, B. Mann, N. Ryder, et al., “Lan-
+file / 91edff07232fb1b55a505a9e9f6c0ff3 -
+guage models are few-shot learners,” in Ad-
+Paper-Conference.pdf.
+vances in Neural Information Processing Sys-
+tems, vol. 33, 2020, pp. 1877–1901. [27] N. Shinn, F. Cassano, A. Gopinath, K.
+Narasimhan, and S. Yao, “Reflexion: Language
+[22] S. Min, M. Lewis, L. Zettlemoyer, and H. Ha-
+agents with verbal reinforcement learning,”
+jishirzi, “Rethinking the role of demonstra-
+in Advances in Neural Information Processing
+tions: What makes in-context learning work?”
+Systems, A. Oh, T. Naumann, A. Globerson, K.
+”Proceedings of the 2022 Conference on Em-
+Saenko, M. Hardt, and S. Levine, Eds., vol. 36,
+pirical Methods in Natural Language Process-
+Curran Associates, Inc., 2023, pp. 8634–8652.
+ing, 2022. [Online]. Available: https://arxiv.
+org/abs/2202.12837. [28] X. Tan, S. Shi, X. Qiu, et al., “Self-criticism:
+Aligning large language models with their un-
+[23] J. Devlin, M.-W. Chang, K. Lee, and K.
+derstanding of helpfulness, honesty, and harm-
+Toutanova, “BERT: Pre-training of deep bidi-
+lessness,” in Proceedings of the 2023 Conference
+rectional transformers for language under-
+on Empirical Methods in Natural Language
+standing,” in Proceedings of the 2019 Confer-
+Processing: Industry Track, M. Wang and I. Zi-
+ence of the North American Chapter of the As-
+touni, Eds., Singapore: Association for Com-
+sociation for Computational Linguistics: Hu-
+putational Linguistics, Dec. 2023, pp. 650–662.
+man Language Technologies (NAACL-HLT),
+2019, pp. 4171–4186. doi: 10 . 18653 / v1 / doi: 10.18653/v1/2023.emnlp-industry.62.
+20
+
+
+--- PAGE 21 ---
+[Online]. Available: https://aclanthology.
+org/2023.emnlp-industry.62/.
+[29] Y. Bai, S. Kadavath, S. Kundu, et al., “Con-
+stitutional ai: Harmlessness from ai feedback,”
+arXiv preprint arXiv:2212.08073, 2022. [On-
+line]. Available: https : / / arxiv . org / abs /
+2212.08073.
+[30] OpenAI, A. Hurst, A. Lerer, et al., “Gpt-4o sys-
+tem card,” arXiv preprint arXiv:2410.21276,
+2024. [Online]. Available: https : / / arxiv .
+org/abs/2410.21276.
+[31] OpenAI, “Openai o3-mini system card,” Ope-
+nAI, Tech. Rep., 2025. [Online]. Available:
+https://cdn.openai.com/o3-mini-system-
+card-feb10.pdf.
+[32] G. Team, T. Mesnard, C. Hardin, et al.,
+“Gemma: Open models based on gemini
+research and technology,” arXiv preprint
+arXiv:2403.08295, 2024. [Online]. Available:
+https://arxiv.org/abs/2403.08295.
+21
